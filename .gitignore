@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Capture-harness output. Regenerable with `node tools/capture.mjs`, and ~130 MB
+# of PNGs. The handful of frames the docs actually reference, plus the critic
+# findings and capture reports, are committed under docs/evidence/ instead.
+shots/
+
+# Playwright browser downloads, if they ever land in-tree.
+.cache/
+
+# Leftover agent scratch (transpiled modules for offline harnesses).
+.tsbench/

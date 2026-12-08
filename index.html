@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <title>Horizon Drive</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; overflow: hidden; background: #05070c; }
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      #app { position: fixed; inset: 0; }
+      #app canvas { display: block; width: 100%; height: 100%; }
+      #ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+      /* ── THE BOOT OVERLAY ─────────────────────────────────────────────────
+         IT IS VISIBLE FROM THE FIRST PAINT, and that is the whole design.
+
+         It used to start at `opacity: 0`, revealed only by `revealBoot()` deep
+         inside `main()`. Three things followed. (1) Every failure before the
+         menu resolved painted "failed to start — see console" at zero alpha:
+         the message was authored correctly and was invisible, so the player got
+         a black page. (2) #boot is the document's only pre-JS content, so
+         nothing at all painted until the whole ~58k-line module graph had
+         evaluated — first-contentful-paint measured *null*, and 0 of 64,000
+         sampled pixels differed from #05070c at 120 ms. (3) The circuit menu's
+         advertised cross-fade had nothing to fade from.
+
+         Visible-from-HTML fixes all three at once and needs no JS: the menu
+         mounts at z-index 200 over an opaque #05070c ground and simply covers
+         this, then fades out over it. `main.ts` still adds `.up` at the
+         handover (harmless, and it is what re-enters this in the a11y tree);
+         `MainScreen` sets aria-hidden while it owns the viewport.
+
+         .up must come BEFORE .done in this sheet — same specificity, so source
+         order decides which wins once both classes are present. */
+      #boot {
+        position: fixed; inset: 0; z-index: 100;
+        background: radial-gradient(ellipse at 62% 30%, #101a2b 0%, #05070c 72%);
+        color: #ffffff;
+        opacity: 1; transition: opacity .6s ease;
+      }
+
+      /* ── THE MASTHEAD LOCKUP ──────────────────────────────────────────────
+         THESE FIVE RULES ARE SHARED WITH THE CIRCUIT MENU AND MUST STAY
+         IDENTICAL TO `.ms-title` / `.ms-tr` / `.ms-sub` IN
+         src/ui/mainScreenStyles.ts.
+
+         Before this, pressing Enter repainted the same two words in a
+         completely different type system 190 ms later: the menu at 33 px / 700
+         / 0.08em / #ffffff, anchored top-left; this overlay at 44 px / 300 /
+         0.28em / #dce6f5, dead centre — 288 px of glyph run against 361 px, cap
+         heights 24 px against 31 px, and a tracking 3.5x the ceiling the HUD
+         declares for the whole product. It read as two different games.
+
+         The title now does not move, resize, change weight or change colour
+         between the only two screens a player sees before the race; the ONLY
+         thing that changes is the line underneath it, which is the point of the
+         handover. Duplicated declarations cannot be typechecked, so
+         tools/probe72.mjs measures both lockups and asserts they agree on
+         rect, size, weight, style, tracking, family and colour. */
+      #boot .wrap {
+        position: absolute;
+        top: calc(min(5vh, 5.3 * clamp(8px, 1.02vmin, 17px)) + env(safe-area-inset-top));
+        left: calc(min(5vw, 9.2 * clamp(8px, 1.02vmin, 17px)) + env(safe-area-inset-left));
+      }
+      #boot .t {
+        font-family: "Roboto Condensed", "Archivo Narrow", "Barlow Condensed",
+          "Liberation Sans Narrow", "DejaVu Sans Condensed", "Arial Narrow",
+          "Helvetica Neue Condensed", -apple-system, BlinkMacSystemFont, "Segoe UI",
+          Roboto, "Helvetica Neue", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+        font-size: min(9.6vmin, 10.5vw, 96px);
+        font-weight: 800;
+        font-style: italic;
+        letter-spacing: 0.01em;
+        line-height: 0.92;
+        text-transform: uppercase;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+      /* The mark's one graphic device: a heavy accent underscore hung off the
+         wordmark's left edge, 2.4em long. Not a divider — a lockup element. */
+      #boot .tr {
+        width: 2.4em; height: 3px; margin: 0.34em 0 0;
+        font-size: min(9.6vmin, 10.5vw, 96px);
+        background: #4ec6ff;
+      }
+      #boot .b {
+        margin-top: 26px; width: min(320px, 46vw); height: 2px;
+        background: #ffffff1a; overflow: hidden;
+      }
+      #boot .b i {
+        display: block; height: 100%; width: 0%;
+        background: linear-gradient(90deg, #4ec6ff, #a8d8ff);
+        transition: width .25s ease;
+      }
+      /* --t-lab, the HUD's type floor, and 0.08em — the tracking ceiling the
+         whole product is held to. Uppercased here rather than in main.ts so the
+         status strings stay readable in source. */
+      #boot .s {
+        margin-top: 12px;
+        font-size: calc(1.46 * clamp(8px, 1.02vmin, 17px));
+        font-weight: 550; letter-spacing: 0.08em; text-transform: uppercase;
+        color: rgba(255,255,255,0.70);
+      }
+      /* THE DRIVING CONTROLS LIVE HERE, not on the circuit screen.
+         The menu's footer used to print "WASD / ARROWS · SPACE HANDBRAKE ·
+         C CAMERA · ESC SETTINGS" on a screen where Space starts the race and
+         C and Esc do nothing. This is the first screen where every one of them
+         is true. */
+      #boot .c {
+        position: absolute;
+        bottom: calc(min(5vh, 5.3 * clamp(8px, 1.02vmin, 17px)) + env(safe-area-inset-bottom));
+        left: calc(min(5vw, 9.2 * clamp(8px, 1.02vmin, 17px)) + env(safe-area-inset-left));
+        right: calc(min(5vw, 9.2 * clamp(8px, 1.02vmin, 17px)) + env(safe-area-inset-right));
+        font-size: calc(1.46 * clamp(8px, 1.02vmin, 17px));
+        font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+        color: rgba(255,255,255,0.52);
+      }
+      #boot .c .narrow { display: none; }
+      /* Keyed off the POINTER, never off viewport width: every iPad is
+         768-1366 CSS px and would have been handed the keyboard legend. */
+      @media (pointer: coarse) {
+        #boot .c .wide { display: none; }
+        #boot .c .narrow { display: inline; }
+      }
+      @media (max-width: 719px) {
+        #boot .wrap {
+          top: calc(1.6 * clamp(9.5px, 3vw, 14px) + env(safe-area-inset-top));
+          left: calc(1.6 * clamp(9.5px, 3vw, 14px) + env(safe-area-inset-left));
+        }
+        #boot .c {
+          bottom: calc(1.6 * clamp(9.5px, 3vw, 14px) + env(safe-area-inset-bottom));
+          left: calc(1.6 * clamp(9.5px, 3vw, 14px) + env(safe-area-inset-left));
+          right: calc(1.6 * clamp(9.5px, 3vw, 14px) + env(safe-area-inset-right));
+          font-size: calc(1.46 * clamp(9.5px, 3vw, 14px));
+        }
+        #boot .s { font-size: calc(1.46 * clamp(9.5px, 3vw, 14px)); }
+      }
+      #boot.up { opacity: 1; transition: opacity .3s ease; }
+      #boot.done { opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="ui"></div>
+    <div id="boot">
+      <div class="wrap">
+        <div class="t">Horizon Drive</div>
+        <div class="tr"></div>
+        <div class="b"><i id="boot-bar"></i></div>
+        <!-- role=status so the "generating textures … ready" sequence is
+             actually announced; this overlay owns the whole boot window. -->
+        <div class="s" id="boot-status" role="status" aria-live="polite">initialising</div>
+      </div>
+      <div class="c">
+        <span class="wide">WASD / Arrows &middot; Space handbrake &middot; C camera &middot; Esc settings</span>
+        <span class="narrow">Left drag steers &middot; Right taps gas / brake</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

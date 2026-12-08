@@ -1,0 +1,377 @@
+{
+  "when": "2026-07-28T19:47:06.024Z",
+  "width": 1920,
+  "height": 1080,
+  "results": [
+    {
+      "id": "ashcombe-gp",
+      "ok": true,
+      "steps": [
+        {
+          "name": "menu",
+          "armed": "ashcombe-gp",
+          "viaKeys": true
+        },
+        {
+          "name": "unmount",
+          "root": false,
+          "style": false,
+          "handle": false,
+          "bootHidden": null
+        },
+        {
+          "name": "build",
+          "circuitId": "ashcombe-gp",
+          "lengthM": 10037,
+          "totalLaps": 3,
+          "tier": "ultra",
+          "pixelRatio": 1,
+          "programs": 95,
+          "stored": "ashcombe-gp"
+        }
+      ],
+      "menuIds": [
+        "ashcombe-gp",
+        "ashcombe-club"
+      ],
+      "menuDefault": "ashcombe-gp",
+      "menuUnmounted": true,
+      "built": {
+        "circuitId": "ashcombe-gp",
+        "lengthM": 10037,
+        "totalLaps": 3,
+        "tier": "ultra",
+        "pixelRatio": 1,
+        "programs": 95,
+        "stored": "ashcombe-gp"
+      },
+      "idleFps": 18,
+      "lap": {
+        "completed": true,
+        "coveredM": 10035,
+        "lapSeconds": 231,
+        "frames": 3892,
+        "meanFps": 17.9,
+        "worstFrameMs": 100,
+        "offRoadFrames": 54,
+        "offRoadPct": 1.39,
+        "maxLatNorm": 3.53,
+        "maxOverhangM": 10.58,
+        "stalledFrames": 0,
+        "meanKmh": 166.5,
+        "minKmh": 0.1,
+        "maxKmh": 217.3,
+        "meanDraws": 403,
+        "maxDraws": 657,
+        "meanTris": 1479108,
+        "maxTris": 4781650,
+        "marks": [
+          {
+            "pct": 0,
+            "s": 10007,
+            "kmh": 0,
+            "lat": 1.85,
+            "hw": 3.75,
+            "draws": 302,
+            "tris": 947263,
+            "t": 0
+          },
+          {
+            "pct": 10,
+            "s": 975,
+            "kmh": 204,
+            "lat": 0,
+            "hw": 3.98,
+            "draws": 336,
+            "tris": 1382404,
+            "t": 25
+          },
+          {
+            "pct": 20,
+            "s": 1977,
+            "kmh": 95,
+            "lat": 0.02,
+            "hw": 4.21,
+            "draws": 362,
+            "tris": 1322329,
+            "t": 46.7
+          },
+          {
+            "pct": 30,
+            "s": 2983,
+            "kmh": 198,
+            "lat": 0.13,
+            "hw": 3.76,
+            "draws": 435,
+            "tris": 1500556,
+            "t": 71.5
+          },
+          {
+            "pct": 40,
+            "s": 3986,
+            "kmh": 203,
+            "lat": -0.05,
+            "hw": 3.8,
+            "draws": 534,
+            "tris": 2134867,
+            "t": 89.3
+          },
+          {
+            "pct": 50,
+            "s": 4990,
+            "kmh": 158,
+            "lat": -0.34,
+            "hw": 3.74,
+            "draws": 388,
+            "tris": 2468659,
+            "t": 109
+          },
+          {
+            "pct": 60,
+            "s": 5992,
+            "kmh": 204,
+            "lat": 0,
+            "hw": 3.82,
+            "draws": 492,
+            "tris": 1319523,
+            "t": 132.3
+          },
+          {
+            "pct": 70,
+            "s": 6994,
+            "kmh": 196,
+            "lat": -0.07,
+            "hw": 3.8,
+            "draws": 389,
+            "tris": 1005214,
+            "t": 150.7
+          },
+          {
+            "pct": 80,
+            "s": 7998,
+            "kmh": 175,
+            "lat": 0,
+            "hw": 3.54,
+            "draws": 342,
+            "tris": 965940,
+            "t": 182.5
+          },
+          {
+            "pct": 90,
+            "s": 9001,
+            "kmh": 170,
+            "lat": 0.12,
+            "hw": 3.84,
+            "draws": 516,
+            "tris": 1881145,
+            "t": 202.4
+          },
+          {
+            "pct": 100,
+            "s": 10005,
+            "kmh": 155,
+            "lat": -0.07,
+            "hw": 3.76,
+            "draws": 532,
+            "tris": 1531264,
+            "t": 230.9
+          }
+        ],
+        "race": {
+          "phase": "racing",
+          "lap": 1,
+          "totalLaps": 3
+        }
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [
+        "[props] 3 placement(s) pushed clear of the carriageway — designed setbacks are too small for the current road width"
+      ]
+    },
+    {
+      "id": "ashcombe-club",
+      "ok": true,
+      "steps": [
+        {
+          "name": "menu",
+          "armed": "ashcombe-club",
+          "viaKeys": true
+        },
+        {
+          "name": "unmount",
+          "root": false,
+          "style": false,
+          "handle": false,
+          "bootHidden": null
+        },
+        {
+          "name": "build",
+          "circuitId": "ashcombe-club",
+          "lengthM": 4771,
+          "totalLaps": 5,
+          "tier": "ultra",
+          "pixelRatio": 1,
+          "programs": 94,
+          "stored": "ashcombe-club"
+        }
+      ],
+      "menuIds": [
+        "ashcombe-gp",
+        "ashcombe-club"
+      ],
+      "menuDefault": "ashcombe-gp",
+      "menuUnmounted": true,
+      "built": {
+        "circuitId": "ashcombe-club",
+        "lengthM": 4771,
+        "totalLaps": 5,
+        "tier": "ultra",
+        "pixelRatio": 1,
+        "programs": 94,
+        "stored": "ashcombe-club"
+      },
+      "idleFps": 16,
+      "lap": {
+        "completed": true,
+        "coveredM": 4768,
+        "lapSeconds": 141.1,
+        "frames": 2535,
+        "meanFps": 18.8,
+        "worstFrameMs": 100,
+        "offRoadFrames": 55,
+        "offRoadPct": 2.17,
+        "maxLatNorm": 1.36,
+        "maxOverhangM": 1.34,
+        "stalledFrames": 0,
+        "meanKmh": 127,
+        "minKmh": 0,
+        "maxKmh": 204.3,
+        "meanDraws": 435,
+        "maxDraws": 680,
+        "meanTris": 1723327,
+        "maxTris": 3975386,
+        "marks": [
+          {
+            "pct": 0,
+            "s": 4742,
+            "kmh": 0,
+            "lat": 2.1,
+            "hw": 4.23,
+            "draws": 324,
+            "tris": 1199043,
+            "t": 0
+          },
+          {
+            "pct": 10,
+            "s": 449,
+            "kmh": 149,
+            "lat": 0.12,
+            "hw": 4.23,
+            "draws": 302,
+            "tris": 1081069,
+            "t": 15
+          },
+          {
+            "pct": 20,
+            "s": 925,
+            "kmh": 127,
+            "lat": -0.1,
+            "hw": 3.66,
+            "draws": 612,
+            "tris": 2286330,
+            "t": 30.9
+          },
+          {
+            "pct": 30,
+            "s": 1401,
+            "kmh": 117,
+            "lat": -0.17,
+            "hw": 3.79,
+            "draws": 369,
+            "tris": 1298623,
+            "t": 46.6
+          },
+          {
+            "pct": 40,
+            "s": 1879,
+            "kmh": 185,
+            "lat": 0.01,
+            "hw": 3.7,
+            "draws": 347,
+            "tris": 1792987,
+            "t": 58.3
+          },
+          {
+            "pct": 50,
+            "s": 2354,
+            "kmh": 129,
+            "lat": -0.2,
+            "hw": 3.6,
+            "draws": 338,
+            "tris": 1079025,
+            "t": 69.6
+          },
+          {
+            "pct": 60,
+            "s": 2833,
+            "kmh": 173,
+            "lat": 0.01,
+            "hw": 3.63,
+            "draws": 314,
+            "tris": 1063737,
+            "t": 85.3
+          },
+          {
+            "pct": 70,
+            "s": 3308,
+            "kmh": 203,
+            "lat": 0,
+            "hw": 3.91,
+            "draws": 327,
+            "tris": 984380,
+            "t": 94.6
+          },
+          {
+            "pct": 80,
+            "s": 3786,
+            "kmh": 112,
+            "lat": 0.31,
+            "hw": 3.47,
+            "draws": 365,
+            "tris": 1489395,
+            "t": 112.3
+          },
+          {
+            "pct": 90,
+            "s": 4262,
+            "kmh": 108,
+            "lat": 0.83,
+            "hw": 3.85,
+            "draws": 324,
+            "tris": 2253106,
+            "t": 127.5
+          },
+          {
+            "pct": 100,
+            "s": 4738,
+            "kmh": 192,
+            "lat": 0,
+            "hw": 4.22,
+            "draws": 319,
+            "tris": 1408911,
+            "t": 141
+          }
+        ],
+        "race": {
+          "phase": "racing",
+          "lap": 1,
+          "totalLaps": 5
+        }
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [
+        "[props] 2 placement(s) pushed clear of the carriageway — designed setbacks are too small for the current road width"
+      ]
+    }
+  ]
+}

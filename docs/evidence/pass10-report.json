@@ -1,0 +1,256 @@
+{
+  "url": "http://127.0.0.1:5199/",
+  "width": 1920,
+  "height": 1080,
+  "shots": [
+    {
+      "name": "01-hero-chase-golden",
+      "caption": "Chase cam, golden hour, car mid-corner at speed — the money shot.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/01-hero-chase-golden.png",
+      "ms": 26954,
+      "lateral": -1.52,
+      "onRoad": true,
+      "kmh": 176,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 0,
+        "fog": 0.167,
+        "cloud": 0.35,
+        "timeOfDay": 17.6
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "02-cockpit-interior",
+      "caption": "Cockpit / driver view — interior modelling, dash, wheel, mirror.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/02-cockpit-interior.png",
+      "ms": 15007,
+      "lateral": 0,
+      "onRoad": true,
+      "kmh": 142,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 0,
+        "fog": 0.156,
+        "cloud": 0.3,
+        "timeOfDay": 15
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "03-noon-hard-light",
+      "caption": "Midday sun — the harshest test of material response and shadowing.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/03-noon-hard-light.png",
+      "ms": 16940,
+      "lateral": 0.2,
+      "onRoad": true,
+      "kmh": 188,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 0,
+        "fog": 0.123,
+        "cloud": 0.15,
+        "timeOfDay": 12.4
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "04-night-headlights",
+      "caption": "Night — headlights, tail lights, emissive falloff, exposure.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/04-night-headlights.png",
+      "ms": 16959,
+      "lateral": 1.1,
+      "onRoad": true,
+      "kmh": 146,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 0,
+        "fog": 0.178,
+        "cloud": 0.4,
+        "timeOfDay": 21.9
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "05-rain-wet-road",
+      "caption": "Rain — wet tarmac reflections, spray, road sheen.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/05-rain-wet-road.png",
+      "ms": 31178,
+      "lateral": -0.71,
+      "onRoad": true,
+      "kmh": 157,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 1,
+        "fog": 0.716,
+        "cloud": 0.8,
+        "timeOfDay": 14
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "06-drift-smoke",
+      "caption": "Handbrake drift — tyre smoke, skid marks, weight transfer, body roll.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/06-drift-smoke.png",
+      "ms": 22089,
+      "lateral": -3.19,
+      "onRoad": true,
+      "kmh": 53,
+      "driftDeg": 16,
+      "slip": 2.5,
+      "env": {
+        "rain": 0,
+        "fog": 0.156,
+        "cloud": 0.3,
+        "timeOfDay": 16.8
+      },
+      "drift": {
+        "cornerS": 400,
+        "dir": -1,
+        "attempts": 1,
+        "drifting": true
+      },
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "07-dawn-vista",
+      "caption": "Elevated wide vista at dawn — terrain silhouette, aerial perspective, sky.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/07-dawn-vista.png",
+      "ms": 27457,
+      "lateral": 3.35,
+      "onRoad": true,
+      "kmh": 0,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 0,
+        "fog": 0.312,
+        "cloud": 0.5,
+        "timeOfDay": 6.4
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "08-car-detail-3q",
+      "caption": "Static 3/4 hero framing, close — paint, panel gaps, glass, wheels, badges.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/08-car-detail-3q.png",
+      "ms": 19432,
+      "lateral": 1.39,
+      "onRoad": true,
+      "kmh": 0,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 0,
+        "fog": 0.156,
+        "cloud": 0.3,
+        "timeOfDay": 17.2
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "09-roadside-detail",
+      "caption": "Low camera at the verge — road surface, markings, kerb, grass, props.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/09-roadside-detail.png",
+      "ms": 19359,
+      "lateral": 0,
+      "onRoad": true,
+      "kmh": 0,
+      "driftDeg": 0,
+      "slip": 0,
+      "env": {
+        "rain": 0,
+        "fog": 0.167,
+        "cloud": 0.35,
+        "timeOfDay": 10.5
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    },
+    {
+      "name": "10-hud-race",
+      "caption": "Gameplay frame with full HUD — the actual playing experience.",
+      "file": "/Users/ramonlinarespallares/Documents/DrivingOpus5/shots/pass10/10-hud-race.png",
+      "ms": 23137,
+      "lateral": -1.54,
+      "onRoad": true,
+      "kmh": 191,
+      "driftDeg": 0,
+      "slip": 0.01,
+      "env": {
+        "rain": 0,
+        "fog": 0.156,
+        "cloud": 0.3,
+        "timeOfDay": 16.2
+      },
+      "drift": null,
+      "trace": [],
+      "resets": 1
+    }
+  ],
+  "logs": [
+    {
+      "type": "debug",
+      "text": "[vite] connecting..."
+    },
+    {
+      "type": "debug",
+      "text": "[vite] connected."
+    },
+    {
+      "type": "warning",
+      "text": "[props] 3 placement(s) pushed clear of the carriageway — designed setbacks are too small for the current road width"
+    },
+    {
+      "type": "info",
+      "text": "[CascadedShadows] 4 cascades\n  c0: far 25.9m  r 29.6m  map 2048  texel 28.9mm  depthRange 229m  shadow shortens 1.10m at a 6deg sun\n  c1: far 59.7m  r 72.9m  map 2048  texel 71.2mm  depthRange 485m  shadow shortens 1.95m at a 6deg sun\n  c2: far 135.5m  r 165.6m  map 2048  texel 161.8mm  depthRange 671m  shadow shortens 2.55m at a 6deg sun\n  c3: far 420.0m  r 513.3m  map 2048  texel 501.3mm  depthRange 1366m  shadow shortens 4.81m at a 6deg sun"
+    },
+    {
+      "type": "info",
+      "text": "[terrain] tiles: 48 drawn / 109 in scene / 87 shadow casters (casters are culled per cascade by three) · leaf 32 m · 2560 tris per tile"
+    },
+    {
+      "type": "info",
+      "text": "[CascadedShadows] per-cascade caster cull, ground Y -51..321m\n  c0: 27/106 casters submitted (25%)  box 38m  nearSplit 0.7m  every 1 frame(s)\n  c1: 42/106 casters submitted (40%)  box 89m  nearSplit 23.6m  every 2 frame(s)\n  c2: 51/106 casters submitted (48%)  box 201m  nearSplit 56.6m  every 3 frame(s)\n  c3: 43/106 casters submitted (41%)  box 624m  nearSplit 128.7m  every 4 frame(s)"
+    },
+    {
+      "type": "info",
+      "text": "[Environment] program census after 240 patch sweeps over 691 scene nodes: 95 resident programs; 120 scene materials holding 121 variants; 7 hold more than one (worst 2). Every candidate material is patched before renderer.compile() and before every render, so a material holding two variants is a program *parameter* changing after boot (shadow map type, tone mapping, light counts, or three's own back/front double compile for a double-sided transparent material) — not the aerial/CSM key."
+    }
+  ],
+  "ok": true,
+  "gl": {
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+    "vendor": "Google Inc. (Apple)",
+    "tier": "ultra",
+    "pixelRatio": 1,
+    "drawCalls": 409,
+    "triangles": 1394509,
+    "programs": 95,
+    "textures": 135,
+    "geometries": 301
+  },
+  "fps": 41,
+  "programs": 95
+}

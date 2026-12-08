@@ -1,0 +1,741 @@
+{
+ "pass": "pass09",
+ "average": 3.33,
+ "choseOurs": 0,
+ "reviews": [
+  {
+   "lens": "light",
+   "score": 3,
+   "forcedChoice": "forza",
+   "headline": "The sun exists in the sky texture and the paint specular but never in shadow: not one daytime frame shows a directional cast shadow from the car, guardrails, trees, or terrain, so every \"golden hour\" and \"noon\" shot reads as the same overcast day with a pretty backdrop."
+  },
+  {
+   "lens": "materials",
+   "score": 3,
+   "forcedChoice": "forza",
+   "headline": "Composition and post-processing flatter these frames at 200 m, but no surface \u2014 tarmac, rock, paint, glass, or metal \u2014 has a distinct material identity up close: everything collapses into the same smeared low-frequency noise, and the two hero material moments (wet road, cockpit) are the two worst frames in the set."
+  },
+  {
+   "lens": "car",
+   "score": 3,
+   "forcedChoice": "forza",
+   "headline": "The car has grown a genuinely respectable glossy-red silhouette since pass01, but hollow see-through wheels, a box-primitive cockpit, corrupted white hood paint, and a blob shadow mean every close-up still screams tech demo, not photo mode."
+  },
+  {
+   "lens": "world",
+   "score": 4,
+   "forcedChoice": "forza",
+   "headline": "The world reads as a procedurally extruded diorama \u2014 quilted cliff textures, cone-and-voxel trees, and corduroy farmland collapse the Forza illusion the instant the eye leaves the tarmac."
+  },
+  {
+   "lens": "fx",
+   "score": 3,
+   "forcedChoice": "forza",
+   "headline": "The screen-space blur and rain streaks are real progress, but the game is particle-dead: the shot literally named \"drift-smoke\" contains no smoke, no skids, and a 0-degree drift, and a 158 km/h soaked road throws zero spray."
+  },
+  {
+   "lens": "presentation",
+   "score": 4,
+   "forcedChoice": "forza",
+   "headline": "The HUD is genuinely shippable, but the image itself is not: in every clear-weather frame the tone curve caps scene whites at 240-247 (measured \u2014 nothing but HUD text ever reaches 255) while fog frames blow 2-27% of pixels to flat clipped white, and the clay cockpit, reptile-scale cliffs, and voxel trees keep every screenshot reading as a stylized prototype rather than a AAA photo mode."
+  }
+ ],
+ "findings": [
+  {
+   "owner": "sky-lighting",
+   "severity": "blocker",
+   "shot": "01-hero-chase-golden (also 03, 06, 07, 08, 09)",
+   "issue": "No directional cast shadows exist anywhere in daylight. In 01 the sun is visibly low on the left horizon (golden sky), yet the guardrail, its posts, and the player car cast zero shadow across the road \u2014 road luminance left of the car RGB(59,51,45) vs right RGB(49,43,39), i.e. uniform. Same absence in every other daytime frame. Forza's entire daytime look is built on sun-consistent cascaded shadows; without them the key/fill relationship collapses to ambient-only.",
+   "fix": "Every daytime frame must show shadow-mapped sun shadows from cars, rails, props, and terrain, with direction and length consistent with the sky's sun position, hard at contact and softening with distance.",
+   "lens": "light"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "blocker",
+   "shot": "03-noon-hard-light",
+   "issue": "The shot is named 'noon hard light' but contains no hard light. The right canyon wall averages RGB(12,14,20) \u2014 essentially black at midday \u2014 while the road at its base is fully lit, meaning the wall is treated as unlit geometry rather than a shadow caster: a wall dark enough to be in deep shade must throw that shade onto the road, and at noon its upper face should be sunlit anyway. There is no hard shadow edge anywhere in the frame; the whole scene reads dusk-overcast.",
+   "fix": "Noon must deliver short, hard, high-contrast shadows; terrain walls need sun-facing/away-facing luminance that is physically consistent, and shaded walls must project their shadow volume onto the road.",
+   "lens": "light"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "07-dawn-vista",
+   "issue": "Sun is at the horizon (correct warm haze and a good specular stretch down the road), but the red car's shadow is a small blob directly beneath it and the dozens of foreground trees cast no shadows at all. At a 5-10 degree sun elevation, shadows should be 5-10x object height and rake across the carriageway.",
+   "fix": "Low-sun shadow lengths must scale with sun elevation; trees and cars need elongated shadows aligned with the visible sun azimuth.",
+   "lens": "light"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "09-roadside-detail",
+   "issue": "Contact occlusion is almost nonexistent: the region under the chassis averages RGB(74,78,85) against open asphalt RGB(88,84,86) \u2014 roughly 12% darker at midday under defined cumulus, where a real contact shadow core at the tires should be 40-60% darker. The occlusion patch also has a hard, mottled, paw-print-textured boundary that reads as a misregistered decal rather than shadow, and there is no directional component at all.",
+   "fix": "Dark, tight contact AO at tire patches blending into a directional soft shadow; remove the visible decal boundary and mottling.",
+   "lens": "light"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "02-cockpit-interior",
+   "issue": "Interior lighting is flat and inverted: the upward-facing dash top samples RGB(47,46,48) while the away-facing A-pillar trim samples RGB(87,83,84) \u2014 upward surfaces should catch the most skylight. No sun patch falls across the wheel or dash despite a clear bright sky outside, there is no AO where dash meets pillar or in the wheel recess, and interior/exterior exposure is identical mid-grey with no adaptation.",
+   "fix": "Cabin needs sky and sun contribution through the glazing (sun patches, window-shaped shadowing), corner AO, and a slight interior-vs-exterior exposure differential.",
+   "lens": "light"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "The cloud deck in the top third of frame is built of literal rectangular pixel blocks \u2014 cloud edges step in axis-aligned blocks tens of pixels wide, an unmistakable low-resolution sky texture with unfiltered sampling. Nothing destroys sky-lighting credibility faster than a sky the viewer can see the texels of.",
+   "fix": "Higher-resolution or procedural cloud layer with properly filtered sampling; cloud edges must be smooth at 1080p.",
+   "lens": "light"
+  },
+  {
+   "owner": "harness",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "The 'rain' condition frame reads as a snowbound winter scene: fields and horizon sit at RGB(231-240) near-white, guardrails are frost-bright, and no rainfall, spray, or rain-appropriate dark overcast exposure is evident. Either the wrong weather preset was captured or rain lighting is indistinguishable from snow \u2014 both invalidate the rain-lighting test.",
+   "fix": "Capture must show unambiguous rain: darker grey overcast exposure, saturated wet colors rather than white-out, visible rain streaks and wheel spray.",
+   "lens": "light"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "major",
+   "shot": "06-drift-smoke",
+   "issue": "A fully clipped white flare RGB(255,255,255) hovers at the car's rear-left quarter with no light source geometry behind it, and the shot contains zero drift smoke despite the HUD showing an active 391-point x2.3 drift combo. The one frame meant to showcase lit particle FX has an orphan sprite and no particles.",
+   "fix": "Remove or attach the orphan glow sprite to real geometry; drift smoke must be present, sun-lit on one side, and shadowed on the other.",
+   "lens": "light"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "minor",
+   "shot": "04-night-headlights",
+   "issue": "Taillight ground glow behind the car saturates at RGB(112,1,3) across a pool several car-widths in area \u2014 pure red channel with green/blue at 1-3, i.e. a fully saturated red spotlight decal far exceeding plausible taillight spill. The otherwise strong night shot (headlight projection and sign retroreflection both read well) is undercut by this cartoon-red pool.",
+   "fix": "Cut taillight spill intensity and radius substantially and let tone mapping desaturate it toward dark red.",
+   "lens": "light"
+  },
+  {
+   "owner": "car-model",
+   "severity": "minor",
+   "shot": "08-car-detail-3q",
+   "issue": "A bright white blown-out glow shines through the lower spokes of the front wheel from inside the wheel well \u2014 a light sprite (headlight or reflection probe hotspot) visible through occluding geometry. Under-car shadow is also an omnidirectional blob even though the brightest sky is clearly behind-right of the car.",
+   "fix": "Light sources must be occluded by wheel and chassis geometry; ground shadow direction must oppose the dominant sky luminance.",
+   "lens": "light"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "minor",
+   "shot": "10-hud-race (also 01)",
+   "issue": "Aggressive motion/radial blur smears the canyon wall shading into long diagonal streaks on the left third of frame, turning whatever terrain shading detail exists into wiper marks and making shadow detail illegible at 178 km/h.",
+   "fix": "Clamp motion blur on distant static geometry so terrain shading and shadow detail stay legible at speed.",
+   "lens": "light"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "minor",
+   "shot": "01-hero-chase-golden",
+   "issue": "Golden-hour color response is one-sided: the sky says low warm sun from the left, and the guardrail picks up a warm tint, but the left hillside face that should be catching the same warm key reads flat grey-blue RGB in the 90-110 range with no warm component \u2014 the sun colors specular highlights but not diffuse terrain.",
+   "fix": "Sun diffuse contribution on terrain must match the sky's color temperature and direction at golden hour.",
+   "lens": "light"
+  },
+  {
+   "owner": "terrain",
+   "severity": "blocker",
+   "shot": "01-hero-chase-golden",
+   "issue": "The entire right-hand cliff face (roughly x1250-1920, y0-450) is a single repeating hexagonal/honeycomb cell pattern at constant screen-space scale, with dark seams between cells \u2014 it reads as quilted upholstery or chain-link mesh draped over the hillside, not rock. Zoomed at 2x the same hex motif repeats with no macro variation across ~700 px of cliff. The identical material also covers the left mountainside in the same frame.",
+   "fix": "Cliff/rock cuttings need an actual layered-rock material: triplanar or UV-mapped strata with macro-scale variation (color banding, slumps, debris fans), distance-based detail blending, and no visible unit-cell repetition at any camera distance.",
+   "lens": "materials"
+  },
+  {
+   "owner": "terrain",
+   "severity": "blocker",
+   "shot": "03-noon-hard-light",
+   "issue": "Both cutting walls are uniform diagonal striation smears \u2014 at 2x zoom (left wall, x0-760, y60-720) the surface is directional brush-stroke noise with sparse black scribble clusters standing in for rocks/bushes, and the left and right walls are near-mirror copies of the same material. There is zero specular or normal response to the noon sun; the wall is flat albedo from top to bottom.",
+   "fix": "Noon hard light must reveal form: cutting walls need normal/height detail that shadows and speculates under a high sun, distinct strata at eye level vs. hilltop, and the sprite-scribble rock clusters replaced with meshes or decals that survive a 2x zoom.",
+   "lens": "materials"
+  },
+  {
+   "owner": "road",
+   "severity": "blocker",
+   "shot": "05-rain-wet-road",
+   "issue": "The wet road reads as frost, not water. The surface is lifted to a powdery blue-grey (sampled lane values around RGB 90-110 with low saturation) and sprinkled with white speckles, when wet asphalt must darken toward near-black and go mirror-like at grazing angles. There are no planar reflections at all: the guardrails, the red car, and the teal rival cast no mirrored image on the surface; the only 'reflection' is a detached soft red blob floating ~2 car lengths behind the car (center-screen, below the bumper), disconnected from the taillights that supposedly cause it.",
+   "fix": "Wetness must darken albedo, drop roughness for sharp grazing-angle reflections (SSR or planar proxy) that visibly mirror cars, rails, and sky, and any emissive reflection streaks must anchor to their source and stretch vertically, not float as a blob.",
+   "lens": "materials"
+  },
+  {
+   "owner": "car-model",
+   "severity": "blocker",
+   "shot": "02-cockpit-interior",
+   "issue": "The entire cockpit is one material: steering wheel rim, hub, dash top, dash fascia, A-pillars, and door cards all share the same light-grey speckled concrete-like albedo with identical roughness \u2014 at 2x the wheel rim and the dash slab are indistinguishable in tone and texture. No leather, stitching, plastic grain, brushed metal, or gauge glass exists anywhere in the frame; the interior reads as an unfinished clay render with a noise overlay.",
+   "fix": "Cockpit needs at minimum three separated materials (soft-touch dark trim, leather/rubber wheel rim with spec break-up, metal/gloss accents), an actual instrument cluster behind the wheel, and AO in the dash/windshield junctions.",
+   "lens": "materials"
+  },
+  {
+   "owner": "car-model",
+   "severity": "major",
+   "shot": "08-car-detail-3q",
+   "issue": "The beauty shot breaks in three places: (1) hood, cowl, and roof carry large unmotivated cream-white patches (sampled ~RGB 225,220,205) with pixelated hard borders that read as primer or leftover snow mask, fighting the otherwise decent red clearcoat; (2) both visible wheels have a blown-white specular hotspot at the lower spokes (values clipping near 250,250,245) that looks like an LED inside the wheel rather than chrome catching sky; (3) tires are featureless matte black tori \u2014 no sidewall text, no tread shoulder, no dust gradient.",
+   "fix": "Kill or coherently mask the white patches (dirt/damage should follow panel edges and airflow, not blob across the hood), clamp wheel specular so spokes read as brushed alloy with an anisotropic sweep, and give tires a sidewall normal map plus a rubber sheen distinct from body plastic.",
+   "lens": "materials"
+  },
+  {
+   "owner": "road",
+   "severity": "major",
+   "shot": "08-car-detail-3q",
+   "issue": "The tarmac under and around the car shows a repeating leopard-print splotch pattern (light grey blobs ~40-60 px at 2x, tiled in a visible grid across x0-2000 of the crop) and the skid decals are wide squiggly loops with soft airbrushed edges that sit on top of the surface rather than being ground into it. The same splotch tiling recurs in shots 06, 09, and 10, so it is the road material, not a one-off decal.",
+   "fix": "Road macro variation needs a non-repeating large-scale mask (patch repairs, tar snakes, wheel-track polishing along lane centers) instead of a tiled blob texture, and skid marks need hard-edged, tire-width, paired lines with rubber build-up darkening.",
+   "lens": "materials"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "04-night-headlights",
+   "issue": "The headlight pool is a hard-edged trapezoidal carpet: its left boundary is a perfectly straight diagonal line across the tarmac (visible from the car's flank to the left lane edge), with no distance falloff \u2014 the far end of the beam on the right-hand cliff ~150 m away is as bright as the road 5 m ahead. Marker posts and the roadside sign render as fully clipped white rectangles (255 white cores with square bloom) instead of retroreflectors with hot centers and falloff.",
+   "fix": "Headlights need a projected cookie with soft penumbra, inverse-square distance falloff, and an exposure that keeps retroreflective props below clip so their material (bands of reflective sheeting on a metal post) is legible.",
+   "lens": "materials"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "major",
+   "shot": "03-noon-hard-light",
+   "issue": "Every surface in every daytime frame carries a uniform high-frequency luminance dither \u2014 visible as static-like grain on the cliff walls of 03, the road of 08, and the guardrail of 06 at 2x. It reads as unresolved temporal AA or an intentional film grain applied pre-tonemap, and it destroys what little texture detail exists by making all materials share the same noise signature.",
+   "fix": "The final frame needs a clean resolve: either converge TAA before capture or reduce grain to a subtle post-tonemap luminance-only pass, so material albedo and normal detail \u2014 not dither \u2014 provide the high frequencies.",
+   "lens": "materials"
+  },
+  {
+   "owner": "props",
+   "severity": "major",
+   "shot": "06-drift-smoke",
+   "issue": "The guardrail running the full left side is a blown-out cream/beige smear \u2014 at 2x the W-beam profile has no galvanized metal response (no anisotropic highlight streak along the beam, no zinc mottling), and its albedo is brighter than the concrete aqueduct behind it. Posts and beam share one flat material. The same rail in 01 blows out to near-white across ~800 px.",
+   "fix": "Guardrails need a galvanized steel material: mid-grey albedo, strong directional specular streak that tracks the sun, subtle spangle pattern, and bolt/seam detail at the panel overlaps.",
+   "lens": "materials"
+  },
+  {
+   "owner": "scatter",
+   "severity": "major",
+   "shot": "07-dawn-vista",
+   "issue": "The vista's vegetation gives the game away: every tree is a stepped voxel blob with visible cubic facets (left foreground, x0-500, and right slope), and the valley floor fields are corduroy stripe patterns at a single frequency. The dawn lighting and road specular are genuinely good in this frame, which makes the Minecraft-style canopies the first thing a stranger notices.",
+   "fix": "Distant trees need billboard or low-poly canopies with rounded silhouettes and per-instance hue variation; fields need row patterns that vary in direction, spacing, and crop color per parcel.",
+   "lens": "materials"
+  },
+  {
+   "owner": "harness",
+   "severity": "major",
+   "shot": "06-drift-smoke",
+   "issue": "The shot is named drift-smoke but the HUD reads DRIFT 0 degrees, the car is traveling at 44 km/h in gear 2, and there is zero smoke, spray, or skid emission anywhere in frame \u2014 the capture cannot evaluate the smoke system at all.",
+   "fix": "Re-capture during an actual drift (sustained angle above ~20 degrees at speed) so tire smoke density, lighting response, and ground shadow of the plume can be judged.",
+   "lens": "materials"
+  },
+  {
+   "owner": "harness",
+   "severity": "minor",
+   "shot": "09-roadside-detail",
+   "issue": "A shot labeled roadside-detail was captured at 178 km/h, so motion blur smears the entire left cutting wall and roadside grass into streaks \u2014 the one frame meant to showcase near-field material texel density contains no resolvable detail beyond ~10 m.",
+   "fix": "Capture roadside detail from a stationary or slow-rolling car so texel density, decal sharpness, and scatter assets can actually be inspected.",
+   "lens": "materials"
+  },
+  {
+   "owner": "car-model",
+   "severity": "minor",
+   "shot": "08-car-detail-3q",
+   "issue": "The glasshouse reads acceptably from this angle, but the roll cage and interior visible through the rear glass share the same grey noise material as the cockpit shot, and the rear-wing endplates are untextured matte black slabs whose edges alias against the sky.",
+   "fix": "Interior-through-glass needs the same material separation as the cockpit fix, and the wing needs a carbon or painted finish with edge highlights so it reads as a manufactured part.",
+   "lens": "materials"
+  },
+  {
+   "owner": "road",
+   "severity": "minor",
+   "shot": "01-hero-chase-golden",
+   "issue": "The road's lane markings hold up, but the surface ahead of the player car shows a faint regular crosshatch/grid pattern in the sunlit band (center screen, y300-600) where the tiling of the asphalt normal texture becomes visible as the road climbs toward the sun.",
+   "fix": "Add a rotation/offset variation to the asphalt detail tiling or a second uncorrelated detail octave so grazing sunlight does not reveal the tile grid.",
+   "lens": "materials"
+  },
+  {
+   "owner": "car-model",
+   "severity": "blocker",
+   "shot": "02-cockpit-interior",
+   "issue": "The entire cockpit is untextured primitive slabs: the dash is flat grey boxes with a marble-noise texture, the steering wheel is a smooth spokeless torus on a blob hub, there are no gauges, vents, stitching, or materials of any kind, and the A-pillar/header geometry visibly misaligns with the windscreen frame (upper-left quadrant). A single cockpit frame disqualifies the AAA claim on its own.",
+   "fix": "The cockpit needs a real dashboard assembly: instrument cluster with legible dials, a three-spoke wheel with hub detail, distinct materials (leather/plastic/metal), door cards, and correctly-joined pillar/header geometry.",
+   "lens": "car"
+  },
+  {
+   "owner": "car-model",
+   "severity": "blocker",
+   "shot": "08-car-detail-3q",
+   "issue": "The rear wheel is hollow \u2014 the low sun shines straight through the rim (bright white-yellow flare centred around ~x915,y755 inside the spokes at 2x zoom) because there is no brake disc, caliper, hub, or inner barrel behind the spokes. The car reads as having a hole through it, which no real vehicle can.",
+   "fix": "Every wheel needs closed inner-barrel geometry plus a brake disc/caliper assembly so light can never pass through the rim.",
+   "lens": "car"
+  },
+  {
+   "owner": "car-model",
+   "severity": "major",
+   "shot": "09-roadside-detail",
+   "issue": "Wheels read as toys: 7-8 irregular flat paddle spokes alternating raw chrome and sky-blue mirror patches, pebbly tan-tinged tires that look like off-road donuts, and the front wheel renders visibly larger than the rear beyond what perspective explains, giving an inconsistent stance (nose slammed, rear arch rally-high).",
+   "fix": "Wheels need a coherent machined-alloy design with uniform spokes, dark rubber with subtle sidewall detail, matched front/rear diameters, and a consistent ride height.",
+   "lens": "car"
+  },
+  {
+   "owner": "car-model",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "The hood and front clip render white with dense speckle (also visible in 08 and 09) while the rest of the body is red \u2014 it reads as texture corruption or a dirt-mask dump, not a livery, and there is no hood shut line to sell it as a separate painted panel.",
+   "fix": "Paint must be one coherent material across panels; if dirt/wear is intended it needs a plausible accumulation mask (edges, wheel arches, lower body), never a full-panel white dump.",
+   "lens": "car"
+  },
+  {
+   "owner": "car-model",
+   "severity": "major",
+   "shot": "06-drift-smoke",
+   "issue": "Rear light assemblies misbehave: the left taillight is a single blown white-pink flare while the right is completely unlit (asymmetric, reads broken), and in 01-hero-chase-golden both taillights are unlit at dusk at 176 km/h. The rear fascia's black chevron panel carries rectangular light-grey patches that read as untextured placeholder decals.",
+   "fix": "Taillights need consistent lit states (running lights at dusk/night, symmetric intensity, no single-lens specular blowout) and the rear fascia needs real textured detail instead of placeholder rectangles.",
+   "lens": "car"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "major",
+   "shot": "10-hud-race",
+   "issue": "The player car is smeared into an orange-red mush by motion blur while the guardrail posts and the rival ahead stay comparatively crisp \u2014 the one object a chase camera tracks (and therefore should be tack-sharp) is the blurriest thing on screen. Same failure softens the car in 01 and 03.",
+   "fix": "Motion blur must be camera-relative: the tracked player car stays sharp while the world streaks past it.",
+   "lens": "car"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "09-roadside-detail",
+   "issue": "Ground contact fails: the car casts only a diffuse blob (sampled ~RGB(41,44,54) under the body vs ~(100,96,97) open road) with no tight tire-contact AO darkening at any of the four patches, and the three stacked front-splitter planes float with daylight visible beneath them, so the car reads pasted onto the road.",
+   "fix": "Needs per-tire contact shadows/AO that pin the rubber to the asphalt and a splitter that visually closes with the ground plane.",
+   "lens": "car"
+  },
+  {
+   "owner": "race-traffic",
+   "severity": "major",
+   "shot": "03-noon-hard-light",
+   "issue": "The teal rival at centre-right sits nose-up with its entire oversized black underbody wedge exposed above its shadow, reading as hovering above the road; its taillights are unlit orange smears at noon distance.",
+   "fix": "Rival cars need the same contact-shadow and pitch treatment as the player car so they sit on the road, not above it.",
+   "lens": "car"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "In heavy rain at 158 km/h no car \u2014 player or the two rivals ahead \u2014 throws any tire spray or rooster tail, and the paint shows zero wetness response (no beading, no sharpened reflections on the body), so the cars look composited into the weather.",
+   "fix": "Rain needs per-wheel spray/mist emitters scaled by speed and a wet variant of the car shader.",
+   "lens": "car"
+  },
+  {
+   "owner": "harness",
+   "severity": "major",
+   "shot": "06-drift-smoke",
+   "issue": "The shot named 'drift-smoke' captures DRIFT 0 degrees at 44 km/h in gear 2 with zero smoke, zero skid marks, and the car parked against the guardrail \u2014 the capture does not exercise the drift/smoke systems it exists to judge.",
+   "fix": "The capture script must trigger a sustained slide (non-zero drift angle at speed) before grabbing the frame so smoke and skid decals are actually on screen.",
+   "lens": "car"
+  },
+  {
+   "owner": "car-model",
+   "severity": "minor",
+   "shot": "09-roadside-detail",
+   "issue": "A circular fuel-filler door with hex bolts sits on the FRONT fender behind the headlight at roughly twice plausible scale \u2014 wrong location and wrong size for the body style.",
+   "fix": "Move the filler to the rear quarter and scale it to real-world proportion (~150mm on a car this size).",
+   "lens": "car"
+  },
+  {
+   "owner": "car-model",
+   "severity": "minor",
+   "shot": "08-car-detail-3q",
+   "issue": "Greeble quality undercuts the silhouette: the spoiler is a plain scaffold pipe on two brackets, mirrors are unshaded sticks, a bare red rod antenna pokes from the roof centre, and the rear-quarter panel seam is a wavering hand-drawn dark line of inconsistent width arcing over the arch.",
+   "fix": "Spoiler, mirrors, and antenna need designed forms with thickness and material response; panel shut lines need uniform width following true panel boundaries.",
+   "lens": "car"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "minor",
+   "shot": "03-noon-hard-light",
+   "issue": "Purple/magenta pixel speckle noise runs along the rear deck and wing junction of the player car (and flecks the wing endplates) \u2014 reads as dithering/banding artifact on the dark trim at noon.",
+   "fix": "Eliminate the chroma dither on dark materials so trim edges are clean at all sun angles.",
+   "lens": "car"
+  },
+  {
+   "owner": "car-model",
+   "severity": "minor",
+   "shot": "04-night-headlights",
+   "issue": "The distant rival renders as two solid glowing teal rectangles rather than a car with headlights, and the player's red underglow pools as a hard-edged saturated ellipse on the road behind the car.",
+   "fix": "Rival night lighting needs actual headlight point sources with bloom on a visible body; taillight bounce on the road should be a soft, physically-falloff glow.",
+   "lens": "car"
+  },
+  {
+   "owner": "race-traffic",
+   "severity": "minor",
+   "shot": "01-hero-chase-golden",
+   "issue": "All seven rivals are the identical body mesh flat-recolored (teal, purple, orange blobs up the hill), with no livery, trim, or model variation to sell a field of distinct cars.",
+   "fix": "The grid needs at least visual variation per rival \u2014 different liveries, wheel finishes, or body kits \u2014 so the field doesn't read as clones.",
+   "lens": "car"
+  },
+  {
+   "owner": "terrain",
+   "severity": "blocker",
+   "shot": "01-hero-chase-golden (also 04-night-headlights)",
+   "issue": "The right-hand cut slope is surfaced with a single repeating hexagonal quilt pattern (cells ~50-70 px at ~30 m, covering ~25% of frame). It reads as snakeskin fabric, not rock, and the same face is re-lit by headlights in shot 04 where the tiling is even more legible.",
+   "fix": "Rock faces need fractal, non-repeating strata: slope-based material blending, macro variation over 50-200 m, and no recognizable repeat cell at any gameplay camera distance.",
+   "lens": "world"
+  },
+  {
+   "owner": "scatter",
+   "severity": "blocker",
+   "shot": "09-roadside-detail (also 01, 06, 07)",
+   "issue": "In the shot whose only job is roadside detail, conifers are smooth cones with 2-4 needle-spikes protruding from the tip and a knitted-fabric texture, and deciduous trees are blocky voxel lollipops. At 10-30 m these primitives disqualify the AAA claim on their own.",
+   "fix": "Trees need real branching silhouettes with alpha-card foliage clusters at near/mid LOD; the cone/voxel primitives can only survive at far-LOD imposter distance, never within 100 m of the camera.",
+   "lens": "world"
+  },
+  {
+   "owner": "terrain",
+   "severity": "blocker",
+   "shot": "07-dawn-vista",
+   "issue": "The right embankment carries a repeating ladder/railroad-tie pattern marching diagonally across ~30% of the frame, and the valley floor is ruled with parallel notebook-line furrows to the horizon \u2014 the hero vista frame is dominated by two obvious tiling artifacts.",
+   "fix": "Break embankment tiling with macro noise, strata scale variation, and erosion decals; give the valley floor parcel structure instead of a single repeated furrow frequency.",
+   "lens": "world"
+  },
+  {
+   "owner": "terrain",
+   "severity": "major",
+   "shot": "03-noon-hard-light (also 10-hud-race)",
+   "issue": "Canyon strata are UV-sheared diagonally along the slope direction, both walls are near mirror-images forming a dead-straight extruded trench, and embedded boulders carry orange banding that matches nothing in the surrounding walls.",
+   "fix": "Triplanar or world-space projection so strata stay horizontal regardless of slope, asymmetric wall profiles with setbacks and benches, and boulders drawn from the same material family as the strata they sit in.",
+   "lens": "world"
+  },
+  {
+   "owner": "terrain",
+   "severity": "major",
+   "shot": "01, 07, 08 (farmland everywhere)",
+   "issue": "All agricultural land is one corduroy/houndstooth noise texture with zero parcel boundaries, hedgerows, tracks, or hue changes \u2014 it reads as static-TV noise draped over hills rather than worked land.",
+   "fix": "Field parcel masks with per-parcel hue/crop variation, boundary features (hedgerows, walls, dirt tracks), and crop-row orientation that changes per parcel.",
+   "lens": "world"
+  },
+  {
+   "owner": "props",
+   "severity": "major",
+   "shot": "08-car-detail-3q",
+   "issue": "The mid-ground farmhouse is an untextured white prism with painted-on black window rectangles, no door, no chimney, no yard, hovering on a soft shadow blob in furrow noise; the church at frame left is an equally flat silhouette.",
+   "fix": "A small modular rural-building kit with real facade texture, entrance elevation, roof overhang shadow, ground-contact AO, and yard dressing (fence, track, vegetation ring) so buildings feel settled into the land.",
+   "lens": "world"
+  },
+  {
+   "owner": "terrain",
+   "severity": "major",
+   "shot": "08-car-detail-3q (also 07 background)",
+   "issue": "Distant hills are a single flat blue-purple value with toy trees sprinkled at perfectly uniform density \u2014 no aerial-perspective gradation, no rock/field variation, so the background reads as a painted backdrop 200 m away rather than terrain 5 km away.",
+   "fix": "Distant terrain LOD needs baked albedo variation (rock, scree, forest patches) and a graded atmospheric-scattering falloff so hue and contrast change continuously with distance.",
+   "lens": "world"
+  },
+  {
+   "owner": "road",
+   "severity": "major",
+   "shot": "01-hero-chase-golden",
+   "issue": "The background road climbs straight up the mountain crest as a ribbon draped on the heightmap at an implausible grade, with no cut/fill earthworks and the terrain dropping instantly past the left guardrail.",
+   "fix": "Grade-constrain the road spline (switchbacks or a flatter alignment) and generate proper cut/fill benches so the road looks engineered into the mountain, not projected onto it.",
+   "lens": "world"
+  },
+  {
+   "owner": "harness",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "The frame labeled rain-wet-road is a white winter scene \u2014 snow-covered fields, white guardrails and berms, falling white specks \u2014 so either the wrong weather state was captured or the rain preset is producing snow dressing.",
+   "fix": "Re-capture with the rain condition actually active (dark saturated wet ground, no snow cover); if this IS the rain preset, the weather dressing pipeline has the wrong ground/prop response.",
+   "lens": "world"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "The overcast cloud layer in the top third renders as visibly quantized blocky rectangles (hard 8-bit-style stepping in the gray bands), destroying the storm-sky illusion.",
+   "fix": "Cloud layer needs higher-resolution or smoother-interpolated density sampling so overcast skies show soft continuous gradients with no visible texel blocks.",
+   "lens": "world"
+  },
+  {
+   "owner": "scatter",
+   "severity": "major",
+   "shot": "06-drift-smoke (also 07)",
+   "issue": "Trees sit directly on bare dirt with faint blob shadows, uniform spacing, and no undergrowth or grass transition around trunks, making the plain read as a model-railroad diorama.",
+   "fix": "Biome-driven scatter with clustered density, undergrowth/grass rings around trees, and grounded contact shadows so vegetation feels rooted.",
+   "lens": "world"
+  },
+  {
+   "owner": "terrain",
+   "severity": "major",
+   "shot": "all (lap coherence)",
+   "issue": "One 9 km lap passes golden Tuscan farmland (01), an alpine rock trench (03/10), a full snowfield (05), and a desert plateau with a Roman aqueduct (06) \u2014 there is no coherent biome identity, so no sense of place accumulates.",
+   "fix": "Commit to one regional identity per circuit (or smooth multi-hundred-meter biome transitions) so the lap reads as a real place rather than a sampler of presets.",
+   "lens": "world"
+  },
+  {
+   "owner": "props",
+   "severity": "minor",
+   "shot": "06-drift-smoke",
+   "issue": "The aqueduct \u2014 the best set piece in the game \u2014 has piers that meet the ground with no footings, debris, or contact AO, and its deck texture shows a visible diagonal tiling stripe.",
+   "fix": "Footing meshes with dirt-mound blending and contact AO at every pier base, plus texture variation along the deck.",
+   "lens": "world"
+  },
+  {
+   "owner": "road",
+   "severity": "minor",
+   "shot": "09-roadside-detail",
+   "issue": "A large light-gray rectangular patch sits under the car with hard decal-like edges, reading as a compositing seam rather than an asphalt repair or water stain.",
+   "fix": "Road surface patches need irregular feathered-edge shapes and albedo/roughness values consistent with the surrounding asphalt.",
+   "lens": "world"
+  },
+  {
+   "owner": "terrain",
+   "severity": "minor",
+   "shot": "01-hero-chase-golden",
+   "issue": "The left mountain slope shows the same repeated diagonal hatch marks as the right cliff at a different scale, confirming a single tiling detail map used across every rock surface in the biome.",
+   "fix": "At least two or three distinct rock material families per biome, blended by slope and altitude, so adjacent faces do not share one recognizable pattern.",
+   "lens": "world"
+  },
+  {
+   "owner": "harness",
+   "severity": "blocker",
+   "shot": "06-drift-smoke",
+   "issue": "The one shot meant to prove tyre smoke was captured with the HUD reading DRIFT 0 degrees, 44 km/h, gear 2, combo bar idle \u2014 the car is trundling in a straight line next to a guardrail. The effect being showcased was never triggered.",
+   "fix": "The capture script must script an actual sustained drift (drift angle above ~20 degrees, throttle applied) and only fire the screenshot while the smoke system reports live particles; otherwise the shot proves nothing.",
+   "lens": "fx"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "blocker",
+   "shot": "06-drift-smoke",
+   "issue": "Across all ten frames there is not a single tyre-smoke or dust particle. Zoom on 06 rear wheels shows clean road pixels directly behind both tyres; 01 and 07 show cars on dirt-shouldered roads with no dust kick-up. The effects layer that defines Forza's sense of violence is absent, not just weak.",
+   "fix": "Ship a wheel-contact particle system: slip-driven tyre smoke, surface-driven dust from shoulders, and per-wheel emission visible in chase cam at speed.",
+   "lens": "fx"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "blocker",
+   "shot": "05-rain-wet-road",
+   "issue": "At 158 km/h on a visibly soaked, reflective road, the zoomed rear crop (region behind both rear wheels, ~900-1500 x 560-980) shows zero rooster-tail spray or mist \u2014 only static dark contact blobs. The two AI cars ahead are equally dry. Real wet-weather racing at this speed is defined by spray plumes; their absence flattens the whole weather system.",
+   "fix": "Add speed-scaled wheel spray/mist particles behind every car on wet surface, plus a trailing fog wake for AI cars ahead of the player.",
+   "lens": "fx"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "blocker",
+   "shot": "10-hud-race",
+   "issue": "Per-object motion blur is smearing the player car itself: at 178 km/h the spoiler, roofline and tail lamps are streaked ~10-20 px vertically while the road surface immediately beside the car is sharper. Same artifact on the red car and the teal AI car in 03-noon-hard-light. In chase cam the car is near-zero velocity relative to camera and must stay crisp \u2014 this reads as a broken velocity buffer or TAA ghosting, the single most 'non-AAA' pixel signature in the set.",
+   "fix": "Motion blur must be computed from per-pixel velocity relative to the camera (or the player car masked out entirely); the chase-cam car should be tack sharp while the world streaks.",
+   "lens": "fx"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "major",
+   "shot": "03-noon-hard-light",
+   "issue": "Rubber/skid marks are represented by 1-2 px wide dark squiggly lines (upper-left of the player car in 03, left lane in 08-car-detail-3q) that read as stray cables or cracks, not tyre-width rubber laid by a 30 cm contact patch.",
+   "fix": "Skid decals need tyre-pair width, soft edges, opacity falloff with age, and alignment with plausible racing lines.",
+   "lens": "fx"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "Rain is a uniform screen-space streak layer: identical streak size and density from foreground to horizon (no depth parallax), no droplets or smear on the camera lens, and no impact splashes on the road surface. It reads as an overlay, not weather the car is driving through.",
+   "fix": "Rain needs at least two depth layers with parallax, camera-lens droplet/streak response in chase cam, and splash/ripple response where drops meet the wet surface.",
+   "lens": "fx"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "Freezing, snow-banked conditions and not a wisp of exhaust vapor from any of the four visible cars; likewise no heat shimmer above exhausts anywhere in the set, including the idle-speed 06 and the static 09. Cars read as untextured props, not running machines.",
+   "fix": "Add exhaust condensation puffs in cold/wet scenes and subtle refraction shimmer above exhaust tips in warm scenes.",
+   "lens": "fx"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "minor",
+   "shot": "04-night-headlights",
+   "issue": "The red taillight pool projected on the road behind the car shows a clearly repeating dot/hex texture pattern when zoomed (region ~850-1490 x 560-960), exposing the glow as a tiled texture rather than light.",
+   "fix": "The light pool needs an untiled falloff gradient or a projected light with noise break-up so no repeat pattern survives zoom.",
+   "lens": "fx"
+  },
+  {
+   "owner": "camera",
+   "severity": "major",
+   "shot": "02-cockpit-interior",
+   "issue": "At 84 km/h the cockpit frame conveys zero motion: no near-field blur on the A-pillar or dash, no vibration, no visible road rushing under the scuttle \u2014 plus faint smudge-streaks in the sky that read as artifacts. A still from this camera is indistinguishable from a parked car.",
+   "fix": "Cockpit view needs speed cues \u2014 peripheral blur on interior edges, subtle camera shake proportional to speed/surface, and visible ground streaking through the glass.",
+   "lens": "fx"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "minor",
+   "shot": "07-dawn-vista",
+   "issue": "The static aerial camera still shows longitudinal motion-blur-like smearing along the road surface and the white chevron marking mid-frame, though the camera is not translating \u2014 stationary shots should be fully crisp.",
+   "fix": "Blur contribution should go to zero with camera velocity so cinematic/vista cameras render sharp.",
+   "lens": "fx"
+  },
+  {
+   "owner": "road",
+   "severity": "minor",
+   "shot": "09-roadside-detail",
+   "issue": "A bright mottled speckle patch sits on the asphalt under and around the car (roughly 500-1400 x 640-900) resembling a corrupted decal or z-fighting salt stains rather than intentional surface wear, and it competes with where believable rubber marks should be.",
+   "fix": "Replace with intentional, physically plausible wear decals (oil sheen, tyre polish lines) that survive close inspection.",
+   "lens": "fx"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "minor",
+   "shot": "06-drift-smoke",
+   "issue": "A hot white-orange bloom flare sits on the left rear quarter panel paint (not on a lamp), reading as a broken emissive or an over-eager specular sparkle rather than a sun glint.",
+   "fix": "Clamp bloom threshold on paint speculars so flares only originate from actual light sources or plausible sun-angle glints.",
+   "lens": "fx"
+  },
+  {
+   "owner": "car-model",
+   "severity": "blocker",
+   "shot": "02-cockpit-interior",
+   "issue": "The entire interior is untextured gray clay: the steering wheel is a featureless smooth torus, the hub is a rounded gray box, the dash is a flat plank with two white slits, and there are no gauges, stitching, materials, or driver hands. Zoomed at 2x the only surface detail is dither speckle. This single frame disqualifies the AAA claim.",
+   "fix": "Cockpit needs a real material pass and instrument set: leather/alcantara/plastic material separation, a modeled gauge cluster or screen that mirrors HUD telemetry, wheel with grips and center boss detail, and visible driver hands. Until then, remove cockpit cam from the showcase set.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "terrain",
+   "severity": "blocker",
+   "shot": "01-hero-chase-golden",
+   "issue": "The right-hand cliff face (upper-right third, confirmed in 2x crop) is covered in a repeating hexagonal 'reptile-scale' pattern with dark crack borders \u2014 an obvious procedural tile that reads as snakeskin, not rock strata. The same material shows as curved smear-bands on both cutting walls in shot 10.",
+   "fix": "Cliff material must read as stratified rock: break the tiling with macro variation, slope-based blending, and non-uniform crack patterns so no repeated cell is identifiable at gameplay distance.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "blocker",
+   "shot": "04-night-headlights",
+   "issue": "Night exposure is crushed to illegibility: 59% of all frame pixels sit below luminance 5/255, the median pixel is 2/255, and the road immediately ahead of the car \u2014 inside the supposed headlight beam \u2014 measures mean luminance 14 (foreground road: mean 4, max 91). The beam lights the distant cliff but not the driving line.",
+   "fix": "Night needs a readable floor: headlight cone must actually illuminate the road ahead of the car, and ambient moon/sky term should lift the scene so median luminance lands well above black while preserving night mood.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "major",
+   "shot": "01-hero-chase-golden",
+   "issue": "No scene pixel reaches white in any clear-weather frame: HUD-free crops measure max luminance 245 (shot 01, horizon glow 247), 241 (shot 03 'noon hard light'), 245 (shot 08 sky), and 240 across the whole of shot 09. Every 255 in these frames belongs to HUD text. Speculars, sun glints, and white road paint are all capped, so 'hard light' frames read flat and airless.",
+   "fix": "Tone mapping should let the brightest speculars, sun disc, and sky highlights actually reach 255 through a soft shoulder \u2014 a AAA frame in sun has real whites.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "major",
+   "shot": "05-rain-wet-road",
+   "issue": "The opposite failure in fog: 2.0% of the HUD-free scene exceeds 250 (scene mean 172, median 150), sky and ground merge into one unshaped milk-white mass with no shadow anchor, and in shot 07 the sun region clips 27.6% of its pixels to a flat 255 patch with no disc or bloom gradient. Highlight discipline is inconsistent between weather states.",
+   "fix": "Fog and sun-glow need shaped highlights: keep a value separation between sky and ground in white-out conditions, and shape the sun as a disc plus falloff instead of a flat clipped region.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "01-hero-chase-golden",
+   "issue": "The 'golden hour' hero has no golden light: the scene is cool gray-blue with a weak warm strip at the horizon (glow region mean 135, max 247); the car, road, and cliffs receive no warm directional contribution and cast no long shadows. The named lighting scenario is not present in the pixels.",
+   "fix": "Golden hour must show in the lighting, not just the sky texture: warm low-angle key light on the car and terrain, long soft shadows, and a warm-shifted grade in the mids.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "sky-lighting",
+   "severity": "major",
+   "shot": "09-roadside-detail",
+   "issue": "The car's ground shadow is inverted: the road under and around the car is a light-gray pool visibly BRIGHTER than the surrounding asphalt (confirmed in 2x crop; the same bright under-car patch appears in shot 08). It reads as a glow decal, breaking the car's contact with the ground.",
+   "fix": "Under-car occlusion must darken, not lighten: contact shadow/AO decal should multiply the road darker with tight falloff at the tires.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "vehicle-fx",
+   "severity": "major",
+   "shot": "06-drift-smoke",
+   "issue": "An oversized clipped red-white flare sprite sits on the left taillight (roughly 60px across in the 2x crop, bleeding over the guardrail), and there is zero tire smoke anywhere in a shot named 'drift-smoke'. Taillight lens detail is smeared under the bloom.",
+   "fix": "Taillight glow should be a subtle emissive halo scaled to source size, and the drift scenario needs actual smoke/skid VFX visible in frame.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "harness",
+   "severity": "major",
+   "shot": "06-drift-smoke",
+   "issue": "The capture itself contradicts its brief: HUD shows DRIFT 0\u00b0, 44 km/h, gear 2 \u2014 the car is not drifting at the moment of capture, so the shot cannot show the smoke system even if it works.",
+   "fix": "Trigger the capture on a live drift condition (drift angle above threshold and smoke emitters active), not on a timer.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "car-model",
+   "severity": "major",
+   "shot": "08-car-detail-3q",
+   "issue": "The forward roof/hood section is a white-gray mottled patch with faint scribble marks (2x crop), reading as a missing or corrupted livery texture; it is visible in shots 01, 03, and 07 as well. Additionally the rear wing sits visibly skewed relative to the deck with uneven mounts, and panel gaps are drawn as thick black painted lines.",
+   "fix": "Hood/roof needs its intended paint or livery restored, wing mounts aligned symmetrically, and panel gaps expressed as geometry/normal detail rather than black stripes.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "car-model",
+   "severity": "major",
+   "shot": "09-roadside-detail",
+   "issue": "At close range (2x crop): a red brake-caliper texture bleeds across the wheel spokes, spokes mix chrome-white and tan faces arbitrarily, the front splitter is detached black planks floating ahead of the bumper, and the headlight is unlit white blocks.",
+   "fix": "Wheel needs correct UV/material assignment separating caliper, spoke, and rim; splitter must connect to the bumper; headlights need lens material with internal detail.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "hud",
+   "severity": "major",
+   "shot": "10-hud-race",
+   "issue": "HUD telemetry is partly dead: the tachometer needle sits at the identical ~4k angle in all six HUD frames while speed ranges 44-188 km/h and gear 2-8, and the S1/S2/S3 sector fields still show em-dashes 3:36 into lap 1. The panel design is Forza-grade; the data feeding it is not.",
+   "fix": "Bind the tach needle to live RPM and populate sector splits when each sector line is crossed \u2014 dead instruments are more damaging than missing ones in screenshots.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "scatter",
+   "severity": "major",
+   "shot": "07-dawn-vista",
+   "issue": "Trees are faceted voxel cones and lumpy blobs with visible dark facet outlines (foreground left and right of shot 07, roadside of 09, spiky cones with protruding sticks in 01). The dawn vista is the best composition of the set \u2014 layered haze, S-curve road \u2014 and the Minecraft-style vegetation is what breaks it.",
+   "fix": "Vegetation needs silhouette credibility at mid distance: higher-poly canopies or well-lit billboard clusters with soft edges, and no visible black facet outlines.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "major",
+   "shot": "10-hud-race",
+   "issue": "Radial motion blur is a uniform smear that liquefies both cutting walls and the foreground road at 178 km/h (also shot 01 at 176), destroying all texture detail in the outer two-thirds of the frame; combined with the terrain tiling it turns the walls into streak noise.",
+   "fix": "Motion blur needs per-pixel velocity so the road ahead and distant scenery stay resolved while near-field edges streak; current strength should roughly halve.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "race-traffic",
+   "severity": "minor",
+   "shot": "03-noon-hard-light",
+   "issue": "The teal rival ahead carries a hard dark rectangular slab under its body (fake shadow box with straight edges), and distant rivals in shot 01 read as unlit colored rectangles floating on the hill road.",
+   "fix": "Rival cars need the same soft contact shadow as the player car and a lit LOD that keeps paint shading at distance.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "road",
+   "severity": "minor",
+   "shot": "03-noon-hard-light",
+   "issue": "Asphalt shows blotchy blue-gray 'paw print' mottling patches (center-left of 03, foreground of 08 and 09) \u2014 a blend-mask artifact that reads as stains stamped in a repeating pattern.",
+   "fix": "Road albedo variation should come from a non-repeating macro mask; current blotch pattern is identifiable and distracting in detail shots.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "hud",
+   "severity": "minor",
+   "shot": "01-hero-chase-golden",
+   "issue": "The 'ASSIST Casual ESC' pill is permanently centered at the top of every frame, including hero and vista compositions, stealing headroom and flagging debug-like UI in showcase shots.",
+   "fix": "Make the assist indicator transient (show on change, fade after a few seconds) or dock it into a corner cluster.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "render-pipeline",
+   "severity": "minor",
+   "shot": "02-cockpit-interior",
+   "issue": "A uniform dither/speckle grain sits on all flat surfaces (dash and wheel in 02, road in 09), reading as 8-bit banding dither rather than intentional filmic grain.",
+   "fix": "Either raise output precision/dither more finely or replace with a subtle luminance-weighted film grain so flat gradients stay clean.",
+   "lens": "presentation"
+  },
+  {
+   "owner": "harness",
+   "severity": "minor",
+   "shot": "05-rain-wet-road",
+   "issue": "The shot named 'rain-wet-road' reads as a snow-covered winter white-out (white fields, snow-lined guardrails); the intended rain-on-asphalt reading \u2014 dark wet surface with reflections \u2014 is absent from the capture.",
+   "fix": "Capture the rain scenario over a dark wet road with visible reflections, or rename the scenario; current frame tests fog, not rain.",
+   "lens": "presentation"
+  }
+ ]
+}

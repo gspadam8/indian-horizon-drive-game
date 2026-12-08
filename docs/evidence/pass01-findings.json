@@ -1,0 +1,738 @@
+{
+  "reviews": [
+    {
+      "score": 3,
+      "verdict": "not-AAA",
+      "forcedChoice": "forza",
+      "headline": "The world is empty and then the fog eats what little is there — there is nothing built into this landscape for the eye to land on, so every frame collapses into \"car on grey tape on beige hill\"."
+    },
+    {
+      "score": 3,
+      "verdict": "not-AAA",
+      "forcedChoice": "forza",
+      "headline": "Nothing in these frames reads as a physical material — the car paint has no environment reflection at all and the tarmac is pale blue gravel — and a heavy full-screen dither noise sits on top of every dark surface, destroying whatever material read was left."
+    },
+    {
+      "score": 3,
+      "verdict": "not-AAA",
+      "forcedChoice": "forza",
+      "headline": "There is essentially no effects layer at all: the drift frame has zero smoke, the rain frame has zero spray, and 152 km/h is rendered with exactly the same sharpness and framing as a parked car, so nothing in this set moves or breathes."
+    },
+    {
+      "score": 3,
+      "verdict": "not-AAA",
+      "forcedChoice": "forza",
+      "headline": "There are effectively no cast shadows in any of the ten frames, so nothing is lit — every object sits in flat ambient with no key/fill relationship, and that single absence is what makes the whole set read as a viewport preview rather than a game."
+    },
+    {
+      "score": 2,
+      "verdict": "not-AAA",
+      "forcedChoice": "forza",
+      "headline": "The car is generated geometry, not a designed object — a single lofted blob with a huge front overhang, wheels tucked inside the body, placeholder-coloured panels, painted-on lights and no interior at all."
+    },
+    {
+      "score": 3,
+      "verdict": "not-AAA",
+      "forcedChoice": "forza",
+      "headline": "The HUD is not designed, it is assembled: default browser font stacks (including a slashed-zero monospace for the hero speed number), literal text-on-text collisions, sentinel values leaking into the leaderboard, and elements clipped by the frame edge — every frame contains at least one defect a shipping studio would treat as a launch blocker."
+    }
+  ],
+  "findings": [
+    {
+      "owner": "props",
+      "severity": "blocker",
+      "shot": "01, 03, 07, 08, 09, 10 (all except 05)",
+      "issue": "The world is undressed. In 01 the entire frame — a deep cutting between two hills — contains zero man-made objects: no guardrail on a road with a 30m drop-off, no marker posts, no signs, no poles, no fencing. 09 is a static low hero at the verge and the only object in the entire mid-distance is one pine at the extreme left edge; the rest is bare ploughed brown out to the mountains. 08's background is tree wall, road, nothing. 03 has exactly one shed. 10 has nothing. A real road corridor is furnished every 25–50m: this one is furnished never, so there is no scale reference, no rhythm as you pass things, and nothing to read as human presence. This single failure is doing more damage than every material and lighting issue combined.",
+      "fix": "Build a road-furniture kit in Props.ts and instance it off the RoadNetwork spline with rule-based placement, not random scatter: (a) Armco/W-beam guardrail auto-emitted wherever the drop from road edge to terrain exceeds ~1.5m within 4m lateral (this alone fixes 01 and 10), with steel posts at 2m and amber/white reflectors at 8m; (b) delineator/chevron posts every 25m on the outside of any curve above a curvature threshold; (c) distance/corner-warning signs and a marshal post at each of the ~10 circuit corners, driven off the same spline; (d) telegraph or pylon lines running roughly parallel but crossing the road twice per lap — cheap instanced geometry that reads at 1km and sells scale; (e) 3–5 hand-placed landmark clusters (barn + silo, a stone bridge over a dry wash, a walled farmyard, a water tower) positioned at the outside of the biggest sightlines so each corner exit has something to aim at. Budget: these can be a few hundred instanced draws, and the drawCalls figure of 432 has headroom.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "blocker",
+      "shot": "07, 03, 01, 08, 09",
+      "issue": "The atmospheric model is a flat grey-pink wash rather than aerial perspective, and it is dense enough to delete the world. In 07 — the elevated vista, the shot whose entire job is depth — the road vanishes at roughly 150m and everything from there to the horizon is one uniform pinkish-grey value with no separation between the near hill, the far hill and the sky; there is no vista in the vista shot. In 03 the ridgeline at ~1.5km and the field at ~200m sit at the same luminance and the same near-zero saturation, so the depth reads as a single flat plane. In 01 the entire mid-distance beyond the notch is blank white with a hard horizontal cut where the fog plane meets the sky. Real aerial perspective shifts hue toward the sky colour and *lifts* the shadows of distant terrain while keeping value separation between layers; this just lerps everything to one grey.",
+      "fix": "Replace the linear/exp fog lerp in Environment.ts with a height-fogged, sun-scattered atmosphere: exponential density with a height falloff term so valley floors hold haze and ridge tops punch through it, plus a Mie forward-scatter term so terrain near the sun direction goes warm-bright and terrain away from it goes cool — that alone creates the layer separation the mountains need. Cut overall extinction so that at the dawn/noon presets terrain is still 40–50% readable at 2km instead of 100% washed at 300m. Then verify by sampling three ridgelines at 300m/900m/2500m in shot 07 and confirming at least 12–15% luminance separation between each layer. Also lift the far clip / fog end so the horizon band in 01 is sky, not a white cutoff plane.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "blocker",
+      "shot": "01, 03, 08, 09, 10",
+      "issue": "The road is laid on top of the landscape like tape — there is no cut and no fill anywhere in the set. In 10 the hillside on the right rises as an unmodified vertical wall of terrain starting exactly at the tarmac edge, with no batter angle, no cut face, no rock exposure and no retaining; on the left the ground falls away instantly with no embankment. In 01 the road runs through a valley whose sides are untouched cones — a road cut through that landform would leave a scar. In 09 the tarmac terminates at a perfectly straight geometric edge into grass with no shoulder, no gravel, no soil lip. Real mountain roads are the most visually expensive thing in the landscape precisely because of the earthworks around them, and there are none here.",
+      "fix": "Add a corridor-conform pass in RoadNetwork.ts that writes back into the terrain heightfield before terrain meshing: for each spline sample, flatten a 12–16m platform at road grade, then blend out with a fill slope (~1:2) on the downhill side and a cut slope (~1:1) on the uphill side, easing to natural ground over ~15m using a smoothstep on lateral distance. Tag the cut/fill footprint into the terrain splat map so cut faces get an exposed-rock/subsoil material and fill slopes get a distinct coarse-grass material — this instantly produces the graded verge silhouette that is missing. Where the required cut exceeds ~4m, emit a retaining wall or gabion from Props.ts along that stretch.",
+      "lens": "?"
+    },
+    {
+      "owner": "scatter",
+      "severity": "blocker",
+      "shot": "03, 06, 07, 08, 09",
+      "issue": "Vegetation distribution is uniform random — the textbook procedural tell. In 06 the plain is covered in identical tan ellipsoid bushes at near-constant spacing to the horizon, with no clustering, no clearings, no density gradient and no relationship to slope or drainage. In 03 the trees on the right hillside are individually separated dots at even spacing that never form a canopy, and the left half of the frame is bare. In 08 the background is a solid unbroken hedge of identical cauliflower canopies at fixed spacing whose leading edge runs dead parallel to the road. In 09 the grass is a band of identical straw cards at a fixed lateral offset from the tarmac, so the vegetation is following the road rather than the terrain. Nothing in these frames says a forester or an art director looked at it.",
+      "fix": "Replace uniform Poisson/random placement in Scatter.ts with a layered density mask: (a) a low-frequency clumping noise (~80–150m wavelength) multiplied into density so trees form copses with genuine clearings between them; (b) a slope mask — trees drop out above ~30 degrees, grass persists; (c) an aspect/moisture mask driven by a cheap flow-accumulation pass over the heightfield so drainage lines and valley floors get dense broadleaf and ridges get sparse conifer; (d) an edge treatment where a copse boundary gets scrub and juvenile trees rather than a hard canopy edge, which kills the parallel hedge in 08; (e) a road-corridor exclusion that varies its width by ±8m along the spline instead of the current constant offset. Add per-instance rotation, ±35% non-uniform scale and 3–4 canopy colour variants so the repetition in 06 stops reading.",
+      "lens": "?"
+    },
+    {
+      "owner": "terrain",
+      "severity": "blocker",
+      "shot": "01, 03, 07, 09",
+      "issue": "The landform is not geology, it is smooth noise. In 01 the valley is two featureless conic mounds meeting in a V with no ridge structure, no spur-and-gully alternation and no watercourse in the bottom of the valley — water would run down that V and there is nothing there. In 03 and 09 the mountains are soft convex humps with a continuous unbroken silhouette, no rock outcrops, no scree, no cliff bands, no bench or terrace features. In 07 the entire distant range is one convex bump. Real hill country has a fractal ridgeline with sharp spurs and shadowed gullies; the silhouette here is nearly a sine wave everywhere and that is why the mountains read as painted backdrop rather than land.",
+      "fix": "Add hydraulic erosion to the terrain generation in Terrain.ts — even a cheap 100–200 iteration droplet-erosion pass over the heightfield will carve V-gullies, sharpen ridgelines and deposit alluvial fans at slope breaks, which fixes the silhouette in all four shots at once. Feed the erosion pass's flow-accumulation output out as a channel and use it for (a) valley-floor watercourses and darker moist ground in the splat map, (b) the scatter moisture mask. Layer a ridged-multifractal on top of the base fBm so ridgelines get a hard crest instead of a rounded one, and add a stratification/cliff term above a slope threshold so steep faces expose rock rather than staying smooth dirt.",
+      "lens": "?"
+    },
+    {
+      "owner": "camera",
+      "severity": "blocker",
+      "shot": "02",
+      "issue": "Shot 02 is not a cockpit view — it is a broken frame. The camera is sitting inside the bodywork: the top-left third is filled by a jagged-edged white panel with a stair-stepped alpha silhouette, the top half of the frame is opaque flat black, a large chrome five-spoke structure (the wheel, seen from inside) dominates the centre, and a tyre with visible tread is clipping into the lower-left. The only real view of the world is a narrow letterbox slot showing a distant treeline. This frame would not survive a first-pass internal review, let alone ship.",
+      "fix": "Fix the cockpit camera eye point in CameraRig.ts: place it at the driver seat reference position (roughly 0.35m rearward of the front axle line, 0.42m inboard of centreline, 1.05m above the floor pan) rather than at a body-origin offset, and set the near plane to ~0.05m so the dash renders instead of clipping. Add an assertion in the shot harness that raycasts forward from the cockpit eye and fails the capture if it hits own-vehicle geometry within 0.5m — this class of bug should never reach a review pass. Separately, VehicleModel.ts needs an actual interior shell (dash, wheel, seats, pillars, headliner) since there is currently nothing there to look at.",
+      "lens": "?"
+    },
+    {
+      "owner": "camera",
+      "severity": "major",
+      "shot": "01, 03, 04, 10",
+      "issue": "Every chase frame is composed identically and badly: car dead-centre horizontally, horizon within a few percent of the vertical centre line, road running straight up the middle as a symmetrical wedge. 01 is billed as the money shot and it is a perfectly bilaterally symmetric corridor with the subject on the crosshair — there is no lead room in the direction of travel, no diagonal, no use of the valley walls as leading lines, and the lower 40% of the frame is empty foreground tarmac carrying no information. 03 is the same composition again, 10 is the same composition again. Forza's chase camera drops the horizon to the lower third on vista corners and lets the car sit off-axis on the outside of the turn.",
+      "fix": "In CameraRig.ts, add (a) a lateral lead-lag term that offsets the camera opposite the steering input so the car sits ~15% off-centre toward the inside of the corner, giving lead room into the exit; (b) a pitch bias that puts the horizon at roughly 0.62 of frame height on descents and vistas and 0.38 on climbs, instead of locking it at 0.5; (c) a speed-driven FOV ramp (say 55° at rest to 78° at 250km/h) so 01 at 152km/h actually reads as fast; (d) reduce camera height slightly and shorten the boom on corner entry so less dead tarmac occupies the bottom of the frame. Also give the screenshot harness a small set of hand-authored beauty poses rather than sampling whatever the chase cam happens to be doing.",
+      "lens": "?"
+    },
+    {
+      "owner": "scatter",
+      "severity": "major",
+      "shot": "06, 07",
+      "issue": "The tree assets are broken and unshippable at close range. In 06 the hero foreground tree is a single faceted low-poly spheroid canopy with clearly visible flat facets and a hard geometric silhouette, sitting on a smooth cylinder trunk with two straight tube branches; around it float five or six detached dark spiky shards with no connection to any trunk, at various depths — leaf-card clusters or a mismatched LOD mesh that is not being culled with its parent. Two other trees in the same frame are bare trunks with no canopy at all. In 07 a canopy blob at the left edge floats above a thin red stick with a visible gap between them. Trunks intersect the ground with a hard line — no root flare, no contact darkening.",
+      "fix": "In Scatter.ts, first find the orphaned canopy geometry — the floating shards in 06 are almost certainly LOD1 leaf cards whose visibility is driven independently of the LOD0 canopy, or an instance whose per-instance matrix is stale; bind all sub-meshes of a tree instance to one LOD switch and one culling volume. Give canopies a proper silhouette: either alpha-tested leaf-card clusters on a branch skeleton, or if staying with solid blobs, at minimum subdivide and noise-displace the canopy hull and break it into 3–5 overlapping lobes so it stops reading as a sphere. Add a root-flare taper on trunks and bake a small contact-AO decal or darken the ground splat in a 1.5m radius under each tree so they stop looking pasted on.",
+      "lens": "?"
+    },
+    {
+      "owner": "terrain",
+      "severity": "major",
+      "shot": "10, 01",
+      "issue": "The terrain mesh shows quantization terracing. On the left slope in 10 there is a clear series of horizontal contour steps — roughly 12–15 evenly spaced bands running across the hillside like a topographic map, most visible in the shadowed dirt between the road edge and the crest. In 01 the same banding is faintly visible on both valley walls. This is heightfield precision or LOD-normal quantization and it makes every slope read as a stepped terrace rather than a continuous surface, which is a large part of why the hills look synthetic.",
+      "fix": "Track down the quantization in Terrain.ts: if heights are packed into an 8-bit or 16-bit texture, the step count matches the band count — move to float32 height storage or increase bit depth and widen the height range mapping. If heights are fine and only the shading bands, the normals are being reconstructed from the quantized height texture rather than from an analytically derived or higher-precision normal map — compute normals at generation time at full precision and store them, rather than deriving them per-pixel from the packed height. Verify by rendering a slope-shaded debug view of the same hillside and confirming a continuous gradient.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "major",
+      "shot": "10, 01",
+      "issue": "Visible road/terrain seam and road segment seam. In 10 a thin bright horizontal line runs across the full width of the road at mid-frame, with a specular glint at its centre — that is a segment boundary in the road strip, either a UV/normal discontinuity or coplanar z-fighting between adjacent road quads. Also in 10, along the left road edge there is a light sliver of terrain showing through between the tarmac and the ground for roughly 40m, so the road edge is floating clear of the terrain it is supposed to sit in. In 01 the double white line on the left runs off the tarmac and onto the terrain surface at the near edge of frame.",
+      "fix": "In RoadNetwork.ts, generate the road ribbon as a single continuous welded strip with shared vertices at segment joins so normals and UVs are continuous across the boundary, rather than as independent quads — the bright line is a hard normal break. For the edge gap, extend the road mesh 0.4–0.6m laterally beyond the visible tarmac as a skirt that drops below the terrain surface, so no sliver can ever show regardless of terrain tessellation; combine this with the corridor-conform pass so the terrain is authored to meet the road rather than being intersected by it. Clamp marking generation to the road-surface UV domain so lane lines cannot bleed past the tarmac edge.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "major",
+      "shot": "09, 08, 03",
+      "issue": "The tarmac reads as loose shingle, not asphalt, and its texture scale does not attenuate with distance. In 09 the road surface is a field of large individually-resolvable pale grey pebbles roughly 8–10cm apparent size, and the same aggregate size persists unchanged from 2m in front of the camera all the way to the vanishing point, which flattens the perspective and kills any sense of speed. In 08 the same texture at a different scale produces large-wavelength grey mottling that reads as a noise pattern rather than a surface. There is also no wear story anywhere: no darker polished wheel tracks, no oil line down the centre, no patching, no crack sealant, no aggregate exposure at the edges, and the white lane markings are pristine with no chipping or dirt bleed.",
+      "fix": "In roadMaterial.ts, drop the aggregate feature size to ~2–3cm apparent and drive it from two blended detail layers at different tiling rates with distance-based fade so the near layer dissolves out past ~30m and the far surface goes smooth — this restores perspective compression. Add an authored wear mask driven by lateral position on the road spline: two darker, smoother, higher-gloss wheel-track bands at ±0.8m from lane centre, a subtly darker oil strip on the centreline, rougher coarser aggregate in the last 0.5m before each edge. Add sparse patch/crack decals along the spline, and grunge the lane-marking alpha with a wear mask so the paint is not factory-fresh.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "major",
+      "shot": "09, 03, 01",
+      "issue": "There is no verge — the tarmac meets the vegetation at a hard geometric line with nothing in between. In 09 the low hero camera puts the road edge right in the picture plane and the transition is a single straight boundary from grey aggregate to grass with zero width: no gravel or hardcore shoulder, no soil lip, no dirt wash from run-off, no grass encroaching over the edge, no kerb, no drainage channel. In 03 the same line runs to the vanishing point on both sides as a mathematically perfect offset from the centreline. This is the detail that separates a road from a texture stripe, and it is completely absent.",
+      "fix": "Widen the road mesh in RoadNetwork.ts by 0.6–1.0m per side as a distinct verge strip with its own material: compacted gravel/hardcore blending into soil, with a slight downward cross-fall and a subtle height drop of 3–5cm off the tarmac edge so it catches light. Vary the verge width along the spline with low-frequency noise so it is never a perfect offset. Add a dirt/silt decal that bleeds a few centimetres onto the tarmac from the edge, spray tufts of grass through the verge boundary from Scatter.ts so vegetation overlaps the line rather than stopping at it, and add a shallow drainage channel or ditch on the cut side.",
+      "lens": "?"
+    },
+    {
+      "owner": "props",
+      "severity": "minor",
+      "shot": "05",
+      "issue": "The one shot that has barriers gets them wrong. The guardrail in 05 is a thin white horizontal rail on thin white posts at even spacing — it reads as a domestic picket or paddock fence, not a highway barrier. There is no W-beam profile, no reflectors, no post base plates, and the posts appear to float slightly above the verge rather than being driven into it. It also runs at an unvarying height regardless of the terrain falling away beneath it.",
+      "fix": "Model a proper W-beam Armco in Props.ts: corrugated beam profile at 550–750mm above road level, C-section or I-section posts at 2m centres with visible bolt fixings, and amber/white retroreflective tabs every fourth post — the reflectors will earn their keep at night in 04 and in the rain in 05. Give it a weathered galvanised material rather than pure white. Sample terrain height per post and sink each post 15cm below ground with a small displaced soil collar, letting the beam follow a smoothed rail line so it stays level while posts vary in exposed length.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "minor",
+      "shot": "04",
+      "issue": "The night world is a black void with one lighting bug in it. Beyond the headlight cone the entire landscape is crushed to near-black with no ambient or moonlight term, so the hills have no silhouette layering and the terrain in the lower half of the frame is a flat noise field. Meanwhile a single tall conifer in the mid-distance is glowing bright yellow-green at full daylight albedo while every tree around it is black — that tree is being lit by a stale or unclamped light, or is using an unlit/emissive material variant. Two smaller bushes nearby also show unexplained orange glow.",
+      "fix": "In Environment.ts add a moonlight directional (cool, ~0.02–0.05 lux equivalent after exposure) plus a low-intensity sky hemisphere so ridgelines separate from the sky by 8–10% luminance instead of 0 — you want to read the landform silhouette at night, which is how Forza's night shots hold depth. Then find the glowing conifer: check whether Scatter.ts is assigning an unlit or MeshBasicMaterial LOD variant to a subset of instances, or whether the vehicle headlight is being applied to that instance without distance attenuation. Clamp scatter emissive to zero at night and verify no vegetation instance exceeds ambient luminance.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "blocker",
+      "shot": "04-night-headlights.png, 01-hero-chase-golden.png, 08-car-detail-3q.png, 09-roadside-detail.png, 10-hud-race.png",
+      "issue": "A dense, high-amplitude two-tone pixel dither covers every mid-dark and dark surface in every frame. It is most obvious in 04, where the entire area outside the headlight cone is a boiling salt-and-pepper field rather than black, and on the rear bumper of the car in 01 and the flanks in 08, where the noise is so strong the panel silhouette dissolves into speckle. This is not film grain — it is a per-pixel ordered/blue-noise dither at roughly ±4-8/255 amplitude, and it sits ON TOP of the surface, so no material underneath can be judged: a smooth clearcoat and a rough plastic look identical once both are covered in the same noise. It is the single most damaging artefact in the set.",
+      "fix": "Two things are almost certainly wrong. (1) The debanding dither in PostFX is being applied post-tonemap at display amplitude instead of pre-tonemap at ±0.5/255 in linear space — clamp it to half an 8-bit LSB and apply it as the very last op before the 8-bit write, not before the tonemap. (2) The HDR render target and the intermediate post chain are very likely RGBA8 rather than half-float, so the dither is compensating for real quantisation in the 0.0-0.1 range; switch the scene target and all post ping-pong buffers to HalfFloatType and set outputColorSpace correctly. Then add TAA (or at minimum SMAA) — at pixelRatio 1 there is currently no spatial or temporal AA doing anything, which is also why the road markings in 10 sparkle.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "blocker",
+      "shot": "08-car-detail-3q.png, 09-roadside-detail.png, 01-hero-chase-golden.png, 03-noon-hard-light.png",
+      "issue": "The car paint has zero environment reflection. On the 08 crop the rear quarter and bootlid run from a dull maroon into a completely flat near-black with no reflection of the sky, the treeline or the horizon anywhere on the body — the classic signature of a missing or unbound envMap. There is no crisp specular line running the shoulder or the beltline, which is the one feature that makes car paint read as car paint. There is no clearcoat layer (no second, tighter, whiter highlight sitting over the coloured base), no flake, and no fresnel brightening at the grazing angles along the flank in 09. The result reads as matte vinyl or unpainted red plastic. In 03 under hard noon sun the entire body is one flat value with only a single blown pinpoint on the rear window — a real clearcoat under that sun would show a long, hard, narrow highlight down the shoulder and a mirrored sky in the bonnet.",
+      "fix": "Move the body shell to MeshPhysicalMaterial with clearcoat 1.0, clearcoatRoughness 0.03-0.05, metalness 0.9, roughness 0.28, and a separate clearcoatNormalMap. Bind a real PMREM-generated environment (PMREMGenerator over the Sky/Environment render, refreshed on time-of-day change) to scene.environment and verify envMapIntensity is not 0 — currently something in that chain is not reaching the body material. Add metallic flake as a very high-frequency normal map (tiling ~0.008 m, normalScale ~0.08) on the base layer only, under the clearcoat. Sanity check: park the car and orbit — you must see the horizon line sweep along the flank.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "blocker",
+      "shot": "09-roadside-detail.png, 01-hero-chase-golden.png, 03-noon-hard-light.png",
+      "issue": "The tarmac is neither the right colour nor the right scale, and it tiles visibly. Colour: in 03 the road sits at roughly 0.5 luminance — pale, cold, blue-grey. That is concrete, or a wet gravel path. Bitumen is 0.05-0.09 linear albedo and warm-neutral; the whole frame's mood is being set by a road that is brighter than the sky's ground bounce. In 01 the road is frankly blue. Scale: the c09 crop taken from ~2 m camera distance shows soft rounded aggregate stones 10-15 cm across — that is cobble/riprap size. Real dense asphalt aggregate is 6-10 mm; you are off by more than 10x, which is why the road reads as a riverbed rather than a surface. Tiling: in the 03 and 01 crops there is an unmistakable regular lattice of pale elliptical blotches repeating roughly every 1.5-2 m straight down the carriageway, marching in lockstep to the horizon.",
+      "fix": "In roadMaterial.ts: drop base albedo to linear 0.055-0.08 with a slight warm/neutral hue (do not tint it blue from the sky IBL — check you are not double-applying an ambient tint to albedo). Retune the aggregate normal/AO frequency by roughly 12x so a 1 m² patch contains hundreds of stones, not a dozen, and reserve the current low-frequency layer as a separate macro-patch variation. Kill the tile by (a) hashing a per-tile UV rotation of 0/90/180/270 plus a random offset in the shader, and (b) multiplying in a second detail layer at a deliberately non-integer tiling ratio (e.g. 7.3x) so the two never resonate. Set anisotropy 16 and confirm mipmaps are generated — the sparkle in 10 says filtering is off.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "blocker",
+      "shot": "09-roadside-detail.png, 03-noon-hard-light.png, 10-hud-race.png",
+      "issue": "Roughness on the road is a single uniform constant across the entire carriageway. There are no polished wheel tracks, no rubber-darkened racing line, no oil strip down the lane centre, no patch repairs, no crack sealant, no bleed/flushing at the corner apex. In 03, a two-lane road stretching a kilometre to the horizon has exactly one surface value from verge to verge. This is the cheapest, highest-yield thing missing: in every Forza still the two polished tyre paths are the feature that tells your eye the road is a real, used, physical object and reads the road's curvature for you.",
+      "fix": "Add a roughness/albedo variation pass to roadMaterial.ts driven by the road spline's lateral coordinate (you already have lateral in the sim, so it is available in the mesh UVs). Two 80 cm bands centred on the wheel paths at roughness 0.35 and albedo x0.85; the 60 cm centre strip at albedo x0.75 with roughness 0.5 (oil/rubber); the rest of the aggregate at roughness 0.8. Overlay a sparse decal/detail layer of rectangular patch repairs (slightly different albedo and roughness, hard edges) and meandering crack-sealant lines at ~1 per 40 m. Add lateral tar-band seams every ~4 m.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "blocker",
+      "shot": "02-cockpit-interior.png",
+      "issue": "There is no interior. The driver view shows a black void where the headliner and dash should be — a pure flat untextured near-black with zero shading gradient and an aliased sawtooth silhouette along the A-pillar — plus a single oversized three-spoke steering wheel rendered in flat white/beige plastic with faceted, unchamfered edges. There is no dashboard, no instrument binnacle, no door card, no seat, no centre console, no mirror. The windscreen aperture is a crude clipped polygon with a jagged upper edge, and the bottom-left of the frame shows the front tyre and tread through where the floor and sill should be, so the cabin is not even a closed volume. This frame is unshippable as-is.",
+      "fix": "Build an actual cabin shell in VehicleModel.ts: closed floor/sill/firewall, dash with a soft-touch material (roughness 0.85, subtle grain normal, dark neutral albedo 0.04), a recessed binnacle, door cards with a second material break, and seats. Give the wheel a leather rim material (roughness 0.6, stitched normal) rather than flat plastic, and shrink it to real scale relative to the aperture. Add an interior AO/light-probe term so the cabin is not a flat black — a real interior at noon has a strong value gradient from the dash top down into the footwell.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "major",
+      "shot": "05-rain-wet-road.png",
+      "issue": "The rain shot does not read as water. The tarmac albedo is essentially unchanged from the dry shots — a real wet road darkens to roughly 40-50% of dry albedo. There is no pooling, no camber-driven water gathering at the verge, no puddles with mirror-sharp inverted reflections of the guardrail posts and the treeline. The surface is instead a fine anisotropic vertical noise streak (visible clearly in the crop) which reads as brushed metal or corduroy, not water. The only 'reflections' are half a dozen blurry horizontal white smears, which are motion-blurred bloom sprites, not specular. Roughness has not been lowered, so the sun's reflection is a soft blob instead of the long hard specular streak that dominates a real wet road.",
+      "fix": "Add a wetness parameter to roadMaterial.ts: albedo x0.45, roughness driven from 0.8 down to 0.06 in puddle regions and 0.25 on general wet surface, metalness left at 0. Author a puddle mask from the road's cross-camber plus a low-frequency noise so water gathers correctly at the low side and in surface depressions, and give puddles a flat normal (water surfaces are flat, the aggregate normal must be suppressed inside puddle regions — that is what makes a puddle read as a puddle). Add a scrolling ripple normal at low amplitude. Screen-space reflections or a planar reflection for the road are needed for the mirror-sharp component; a blurred cubemap alone will not sell it.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "08-car-detail-3q.png, 09-roadside-detail.png",
+      "issue": "The glass is a transparent grey plane, not glass. It has a single uniform tint with no fresnel ramp — the near edge of the side window and the grazing far edge are the same value, when real glass goes near-opaque-reflective at grazing incidence. There is no thickness, no refraction offset, no green edge tint, no laminated band at the windscreen top, and no reflection of the sky in the screen. Behind it, the cabin appears only as thin white wireframe lines floating in space (visible as an X and a bar through the rear screen in 08), which look like unshaded rollcage tubes with a wireframe or unlit material. The rear screen additionally shows a cross-hatch artefact that reads as a z-fighting or duplicated-geometry error.",
+      "fix": "Use MeshPhysicalMaterial with transmission 1.0, thickness 0.008, ior 1.52, roughness 0.02, a slight green attenuationColor, and envMapIntensity matched to the body — do not use plain transparent+opacity. Ensure the glass writes depth correctly and is rendered after opaque with a proper render order so the cabin geometry does not z-fight. Give the rollcage/interior tubes a real metal material (metalness 1, roughness 0.35) instead of the current unlit white. Add a windscreen surface-dirt/wiper-arc roughness map — a dead-clean screen is a giveaway.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "09-roadside-detail.png, 08-car-detail-3q.png",
+      "issue": "The bonnet and roof are rendered in a completely different, lighter silver-white material from the red flanks, with a hard boundary along the shoulder line and no visible reason for it — in 09 the whole bonnet and A-panel top read as bare unpainted aluminium while the doors are red. There is also a khaki-olive band along the sills and rear valance that matches nothing else on the car. This reads as a missing or wrong material assignment on those panels rather than a design choice, and it is the first thing the eye lands on in the hero-detail shot.",
+      "fix": "Audit the material assignment in VehicleModel.ts — the upper panels appear to be picking up a default grey/metal material instead of the body paint material. If the two-tone is intentional, it still needs to be the same clearcoat shader with a different base colour, so both panels share highlight behaviour; right now they respond to light completely differently, which is what makes it read as a bug. Same for the olive sill band.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "09-roadside-detail.png, 08-car-detail-3q.png",
+      "issue": "Tyres and wheels have no material detail. The tyres are featureless flat black — no sidewall lettering, no sidewall rib or bead, no tread blocks visible at the shoulder, no sidewall bulge or flattening at the contact patch, and no rubber sheen (real tyre rubber is roughness ~0.7 with a distinct soft sheen, not a matte void). At the 09 camera distance, roughly 3 m, you would read individual tread blocks. The rims are flat mirror-ish chrome with painted red stripes and no machining, and behind them the brake is a plain black disc — no vented or drilled rotor face, no caliper, no hub, no brake dust or heat discolouration.",
+      "fix": "Give the tyre a dedicated rubber material: albedo 0.02-0.03, roughness 0.65, a sidewall normal map with actual moulded lettering and rib detail, and a tread normal on the shoulder. Add sidewall deflection at the contact patch in the mesh. Model a vented rotor with a machined face (anisotropic metal, roughness 0.35, radial anisotropy) plus a caliper, and add a rusty-brown discolouration mask to the rotor edge. Add a dark grime gradient rising from the wheel arch lip onto the lower body and wheel.",
+      "lens": "?"
+    },
+    {
+      "owner": "terrain",
+      "severity": "major",
+      "shot": "10-hud-race.png, 06-drift-smoke.png, 07-dawn-vista.png",
+      "issue": "The terrain has no material. The 10 crop shows the entire cutting slope as a smooth grey-green plastic surface carrying only a faint dark crackle/vein noise whose cells are roughly 5 m across — nothing at that scale exists in nature, and there is no soil, no rock, no gravel, no grass texture, no splat blending between substrates. In 06 the ground the car is drifting on is bare flat grey mud with no detail at all, and in 07 the entire hillside is one value. At 20 m everything mushes into flat colour because there is no detail-map layer at all, only the macro layer.",
+      "fix": "terrainMaterial.ts needs a proper splat: at minimum three substrates (dry soil, gravel/scree, grass) each with albedo + normal + roughness, blended by slope and altitude with a height-blend (not a linear lerp — use a heightmap-based blend so the transition interlocks). Add a detail-normal layer tiling at 0.5-1 m fading in under ~15 m so near-camera ground holds surface, and a macro-variation layer at 60-100 m so distant hillsides are not one flat value. Remove or drastically re-scale the current 5 m crackle noise.",
+      "lens": "?"
+    },
+    {
+      "owner": "scatter",
+      "severity": "major",
+      "shot": "10-hud-race.png, 09-roadside-detail.png, 03-noon-hard-light.png",
+      "issue": "The grass cards are broken as a material. In the 10 crop, backlit grass clips to pure 255 white with hard, stair-stepped aliased alpha edges — it reads as sparks or shattered glass rather than vegetation. The blades are enormously oversized (individual blades ~0.8-1 m tall against the road markings for scale, i.e. pampas grass everywhere), and the alpha is binary alpha-test with no alpha-to-coverage so every edge is jagged. There is no translucency variation, no colour variation between clumps, no root darkening, and in 03 the grass is a uniform chartreuse that matches nothing else in the palette. It is also planted in a thin uniform ribbon exactly parallel to the road edge, which reads as decoration, not ground cover.",
+      "fix": "Reduce blade height to 0.15-0.35 m and increase instance count to compensate. Switch the grass material to alphaToCoverage with MSAA (or use a soft alpha-hash with TAA), and clamp the emissive-looking backlight: the translucency term is clearly unbounded — clamp the transmission contribution and multiply it by NdotL so it cannot exceed the lit-side value. Add per-instance hue/value jitter (±10% hue toward olive/brown, ±25% value) and darken the base of each card. Scatter with a noise-driven density falloff perpendicular to the road rather than a fixed band.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "major",
+      "shot": "09-roadside-detail.png, 10-hud-race.png, 03-noon-hard-light.png",
+      "issue": "The road-to-verge transition is a hard geometric cut. In the 10 crop the road mesh simply ends against the terrain along a perfectly straight line, leaving a visible raised seam ridge and a hard shadow line, with no gravel shoulder, no crumbling edge, no dirt or grass creeping onto the tarmac, and no darkening where runoff collects. In 09 the same edge is a razor-clean boundary between grey road and brown soil. Real road edges have a 20-40 cm zone of broken asphalt, gravel wash, silt and encroaching vegetation, and that zone is what visually bonds the road to the world.",
+      "fix": "In RoadNetwork.ts widen the road mesh by ~0.5 m per side as a shoulder strip and blend its material toward the terrain substrate using a noisy vertex-colour mask so the boundary is irregular, not straight. Add a dirt/silt overlay decal that bleeds 10-30 cm onto the tarmac with a noise mask, darken the extreme edge (runoff staining), and drop scattered gravel/detail meshes along the join to hide the geometric seam. Also fix the height discontinuity — the seam ridge indicates the road and terrain meshes are not vertex-welded.",
+      "lens": "?"
+    },
+    {
+      "owner": "road",
+      "severity": "major",
+      "shot": "09-roadside-detail.png, 10-hud-race.png, 01-hero-chase-golden.png",
+      "issue": "Road markings are inconsistent and unfiltered. Close up in 09 the white line is a soft blurred blob with fuzzy 8-pixel-wide edges and no crisp paint boundary; at distance in 10 the same line becomes a 1-pixel razor with a bright specular sparkle spike sitting on it (visible mid-frame), which is textbook missing anisotropic filtering plus specular aliasing. In 01 the double centre line renders as a solid yellow-orange band with no separation and no wear. Nowhere is there any paint wear, tyre scuffing across the line, thermoplastic bead texture, or the raised profile a real marking has.",
+      "fix": "Author markings as a projected decal layer with anisotropy 16 and correct mip chain rather than baking them into the road albedo at low resolution. Give the paint its own roughness (0.4, distinctly glossier than the 0.8 tarmac) and a slight positive normal so it catches a highlight edge. Add a wear mask that erodes the paint where the wheel paths cross it. Fix the specular aliasing with a roughness-from-normal-variance (Toksvig/LEAN) term so distant road pixels get roughness clamped up.",
+      "lens": "?"
+    },
+    {
+      "owner": "scatter",
+      "severity": "minor",
+      "shot": "06-drift-smoke.png, 08-car-detail-3q.png",
+      "issue": "The trees are untextured single-colour blobs with broken canopy alpha. In 06 the mid-ground canopies are flat pale-green faceted lumps with hard black holes punched through them where the alpha has failed, and stray dark triangular shards floating off the silhouette. The bark is a flat brown with no material response at all. In 08 the treeline is a uniform pale sage mass with black speckles in it — no value range, no bark, no leaf detail, no subsurface, so the whole background reads as papier-mâché.",
+      "fix": "Fix the canopy alpha first — the black holes and floating shards suggest alpha-test with an incorrect alphaTest threshold or a sorting/depth-write conflict on the leaf cards; set depthWrite true with alphaTest ~0.5 and alphaToCoverage. Then give canopies a real leaf albedo/normal/translucency and per-instance hue variation, and give trunks a bark normal with roughness 0.9. At minimum add a two-tone value gradient from canopy top to underside so the mass reads as volume.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "blocker",
+      "shot": "06-drift-smoke.png",
+      "issue": "The drift shot contains ZERO tyre smoke. The HUD reads 41° DRIFT, x1.9, 114 km/h — the exact condition that should produce the single most spectacular effect in the game — and there is not one particle in frame. Not a puff, not a wisp. The car is sliding across dry grass and there is no dust plume either. Pixel-peeping the rear contact patch at 2x shows clean grass right up to the tyre. This is the money shot of any Horizon-style game and it is empty.",
+      "fix": "Implement a real slip-driven emitter in VehicleFX: per-wheel, spawn rate = f(longitudinal+lateral slip ratio above a 0.15 threshold) * load, emitting from the actual contact-patch world position (wheel centre - radius*up), not the wheel origin. Use a soft-particle billboard sheet (8x8 flipbook, 64+ live particles per wheel) with per-particle rotation, an expanding size curve (0.4m -> 3.5m over ~1.6s life), and initial velocity = -0.35 * wheel surface velocity + upward buoyancy so the column trails behind and rises. Tint the albedo by the surface type: white-grey rubber smoke on tarmac, warm ochre dust on the verge. Sample the scene's irradiance (sun colour * NdotL from a fake spherical normal + ambient SH) per particle so the volume is LIT and shows a bright rim toward the sun and a dark core, rather than a flat grey.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "blocker",
+      "shot": "01-hero-chase-golden.png, 03-noon-hard-light.png, 05-rain-wet-road.png",
+      "issue": "There is no motion blur of any kind, at any speed. Shot 01 is at 152 km/h and the tarmac aggregate speckle at the bottom of the frame — which is passing the camera at ~42 m/s and should be a pure streak — is rendered as crisp, individually resolvable stones, identical in sharpness to the 0 km/h frame in shot 09. Put 01 (152 km/h) and 09 (parked) side by side and nothing in the image tells you which one is moving. Every single frame in this set reads as a still life.",
+      "fix": "Add a velocity-buffer motion blur pass to PostFX. Render a RG16F velocity target (current clip pos - previous-frame clip pos, with per-object previous world matrices so the car and wheels get their own vectors), then do a 12-16 tap reconstruction blur along the velocity vector with a tile-max/neighbour-max dilation pass so fast background pixels bleed correctly over slow foreground ones. Clamp max blur to ~24px at 1080p. Layer a separate radial/zoom blur on top, centred on the screen-space forward vector, strength = smoothstep(120, 300, kmh) * 0.35, masked to zero inside a 0.25-radius centre disc so the car stays sharp. Without both of these no other change will make these frames feel fast.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "blocker",
+      "shot": "01-hero-chase-golden.png, 04-night-headlights.png",
+      "issue": "The skid-mark decals are BRIGHTER than the road they sit on, which is physically backwards — rubber deposits are the darkest thing on a track. In 01 the twin marks read as pale blue-white ribbons against dark tarmac. In 04, on a near-black night road, the same two marks are clearly visible as light blue-grey lines — they are literally glowing in the dark, so the decal material is not being lit by the scene at all. They are also only two ribbons of perfectly constant width and constant opacity with a hard cut-off at each end, laid down as an unbroken pair rather than four independent tyre tracks with intensity varying by slip and load.",
+      "fix": "Switch the skid decal to a multiply/darken contribution: render it as a deferred-style decal writing a darkening factor into the road albedo (albedo *= mix(1.0, 0.35, decalAlpha)) and a roughness reduction (polished rubber is smoother than aggregate), instead of an additive/unlit overlay. Ensure the decal mesh uses the same lit material path as the road so it receives sun, shadow and ambient — at night it must go black with the road. Emit one strip per wheel with per-segment opacity = clamp(slip,0,1) and a width that modulates with load, taper the head and tail over ~1m, and fix the surface offset with polygonOffsetFactor/depth bias rather than a constant Y lift so it lies flat on cambered road.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "blocker",
+      "shot": "05-rain-wet-road.png",
+      "issue": "The rain shot fails every effects test simultaneously. (a) No spray whatsoever from the tyres — 125 km/h on standing water with a dry-looking wake behind the car. No rooster tail, no wheel-arch mist, no vehicle-shaped wake in the surface water. (b) The falling rain is a set of opaque pure-white sticks of identical width, identical length and identical brightness at every depth — the streaks near the horizon are the same size as the ones 3 m from the lens, so they carry no depth information and the rain field reads as a flat sticker on the glass. (c) They are perfectly vertical despite 125 km/h of forward motion; real rain at that speed rakes hard toward the camera. (d) There is no lens or windscreen wetness — no beads, no smeared droplets, no water-on-glass distortion.",
+      "fix": "Three separate systems. Spray: a second VehicleFX emitter gated on wetness*speed, emitting fine short-lived particles from each contact patch with velocity = -tangent*speed*0.5 + a fanned lateral cone, plus a taller rear 'rooster tail' emitter behind the driven wheels scaled by speed^1.5; render with alpha blending, high roughness, near-white but scene-lit so it darkens in shadow. Rain: move the streaks into a camera-locked instanced quad volume; scale streak length by (fallVelocity + cameraVelocity)*dt so it stretches with speed, orient each streak along (rainVelocity - cameraVelocity) in view space so it rakes back at speed, fade alpha with distance and reduce opacity to ~0.25 with additive-over-alpha blending so they no longer read as solid white paint, and randomise length/width/opacity per instance. Lens: add a screen-space droplet layer in PostFX driven by a normal-map flipbook with refraction offset, accumulating when wet and streaking upward with speed.",
+      "lens": "?"
+    },
+    {
+      "owner": "camera",
+      "severity": "blocker",
+      "shot": "02-cockpit-interior.png",
+      "issue": "The cockpit camera is not in the cockpit. The frame is filled by an enormous chrome steering-wheel spoke crossing the entire lower two thirds, a black void where the dash should be, and — bottom left — the exterior front tyre and its tread block, meaning the near plane is clipping through the wheel arch and the camera is sitting outside the body shell. The windscreen aperture is a jagged, aliased hole with hard stair-stepped edges and the interior mirror is a floating white slab detached from any housing. This is not a shippable frame; it is a broken camera placement.",
+      "fix": "Reposition the cockpit rig to the driver eye point derived from the VehicleModel seat locator (roughly 0.42m inboard from centreline, 0.68m above the floor pan, 0.15m behind the wheel hub), raise the near plane to ~0.05m and cull the exterior body shell and the near-side wheel from the cockpit pass with a layer mask. Verify by asserting the eye point is inside the cabin volume AABB before the shot is taken.",
+      "lens": "?"
+    },
+    {
+      "owner": "camera",
+      "severity": "blocker",
+      "shot": "01-hero-chase-golden.png, 09-roadside-detail.png, 10-hud-race.png",
+      "issue": "The chase camera does not react to speed at all. Measure the car's on-screen height and the horizon placement in 01 (152 km/h), 10 (44 km/h) and 03 (92 km/h): the camera distance, height and FOV are indistinguishable. There is no FOV widening, no camera drop toward the deck, no lag/spring stretch on acceleration, no shake. Horizon sits dead centre in almost every frame, which flattens the composition and removes any sense of the road rushing at you.",
+      "fix": "In CameraRig drive fov = baseFov + smoothstep(60,300,kmh)*18, height = lerp(2.6,1.35,speedT) and distance = lerp(6.0,7.8,speedT), all critically damped with different time constants (fov slowest at ~0.35s) so acceleration produces a visible surge. Add a longitudinal spring so the rig lags under throttle and closes under braking, plus a low-amplitude Perlin shake scaled by speed*roughness. Drop the horizon to the upper third for the hero framings.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "major",
+      "shot": "05-rain-wet-road.png",
+      "issue": "The only particles present anywhere in the ten frames are the pale blobs in 05, and they are textbook bad billboards: soft-edged grey-white circles of uniform interior opacity with no internal structure, no rotation variation, sitting 15-25m BEHIND the car scattered randomly across the tarmac rather than emanating from any wheel. They do not intersect the road softly — they sit on top of it as floating discs — and they are unlit, holding the same value in shadow as in the sun glare. At 2x they are unmistakably flat quads.",
+      "fix": "Give the particle material a proper flipbook texture with turbulent internal detail instead of a radial gradient, add per-particle random rotation and rotation velocity, enable soft-particle depth fade (fade alpha over the last 0.5m of depth difference against the depth buffer) so they melt into the road instead of cutting a disc, and light them from the scene as described for the smoke. Then bind the emitter to the wheel contact points so they actually trail the car.",
+      "lens": "?"
+    },
+    {
+      "owner": "physics",
+      "severity": "major",
+      "shot": "06-drift-smoke.png",
+      "issue": "The car in the drift shot is nose-planted at roughly 40 degrees, front wheels clear of the ground and the nose buried into the terrain, with the rear tyres visibly punching through the wheel arches. It reads as a physics blow-up mid-crash, not a drift pose. The HUD says OFF TRACK. Whatever the shot script was aiming for, it produced a car standing on its bumper in a field.",
+      "fix": "Clamp the chassis pitch to a plausible envelope (about +-9 degrees) and add penetration recovery so the body collider cannot sink into terrain; raise the suspension raycast count and add a rear anti-roll term so the rear axle does not fully unload. Separately, the shot script must hold the car ON the road and in a steady-state handbrake slide — trigger the capture on a sustained (>0.8s) high-slip, on-road state rather than a fixed timestamp, or this frame will keep coming back as a wreck.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "major",
+      "shot": "04-night-headlights.png, 08-car-detail-3q.png, 01-hero-chase-golden.png",
+      "issue": "A very coarse ordered-dither / stipple pattern crawls over every surface in every shot. It is most destructive in 04, where the entire dark field is a visible checkerboard of noise rather than clean shadow, and on the car paint in 08 and 01, where the metallic flanks are covered in a hard salt-and-pepper stipple that destroys the smooth falloff a car body needs. It reads as a broken debanding pass, not as film grain.",
+      "fix": "Reduce the dither amplitude to ~1/255 (it is currently at least an order of magnitude too strong) and apply it AFTER tone mapping in the final output shader only, using triangular-PDF blue noise rather than an ordered Bayer matrix. Confirm the HDR render targets are half-float RGBA16F end to end so debanding is barely needed. If a grain look is wanted, add it as a separate, luminance-weighted, sub-1% pass that reduces in the highlights.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "major",
+      "shot": "04-night-headlights.png",
+      "issue": "The headlights produce a single hard-edged flat elliptical pool on the tarmac with a crisp boundary and no gradient inside it. There is no visible beam in the air, no volumetric shaft, no cut-off pattern, no hot spot, no left/right dip asymmetry, and no light spilling onto the verge, guardrail or the low grass either side. The rest of the frame is pitch black with no bounce. The night shot therefore has no atmosphere at all — the air is a vacuum.",
+      "fix": "Give each headlight a spotlight with a proper IES-style projected cookie texture (flat-top cut-off, bright foreground hot spot, soft lateral falloff) instead of a plain cone, with penumbra ~0.35 and inverse-square decay so the pool has an interior gradient. Add a cheap volumetric light pass: raymarch 24-32 steps through the spot cone in a half-res buffer with Henyey-Greenstein forward scattering (g ~0.6) and a shadow-map lookup per step, then upsample bilaterally — this alone will transform the night frame. Raise the global night ambient/moonlight fill so the terrain silhouette is legible instead of a black hole.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "major",
+      "shot": "04-night-headlights.png, 10-hud-race.png, 03-noon-hard-light.png",
+      "issue": "There is no bloom on emissives, and the specular is aliasing into fireflies. In 04 the tail-light bar is a row of hard-edged flat red rectangles with visible segment gaps and stair-step aliasing, casting zero halo and zero red spill onto the tarmac behind the car — at night that light bar should be the brightest, softest thing in frame. Meanwhile in 10 the roadside grass blades are clipped to pure white and shimmer as a field of hard aliased sparks, and the white lane line has a single pinpoint specular spike on it. So the pipeline is simultaneously failing to bloom the things that should glow and failing to filter the things that shouldn't.",
+      "fix": "Add a Kawase/dual-filter bloom in PostFX with a soft knee threshold at about 1.0 in scene-referred units, 6 mip levels and ~0.06 intensity, so emissives and the sun glint bleed naturally. Push the tail-light emissive intensity to 8-15x so it actually crosses the bloom threshold and add a small point light behind the car for the red ground spill. For the fireflies, enable specular anti-aliasing (Toksvig or geometric roughness clamp from normal-map derivatives) on the grass and road materials, add a firefly clamp of ~6.0 on the bloom prefilter, and turn on TAA or at minimum FXAA — the current output has no AA at all, which is why every high-contrast edge in the set stair-steps.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "major",
+      "shot": "01-hero-chase-golden.png, 03-noon-hard-light.png, 06-drift-smoke.png, 07-dawn-vista.png",
+      "issue": "The world has no atmosphere or secondary effects of any kind. No exhaust — not a shimmer, not a wisp, not a backfire pop, in ten frames including a 152 km/h pull. No dust kicked up when the car leaves the tarmac in 06 and 07. No gravel spray, no sparks on the kerbs, no leaf/debris scatter, no pollen or dust motes catching the low sun in 01 or 07, no god rays through the trees. The air between the camera and the horizon is completely inert.",
+      "fix": "Add a small set of cheap ambient systems: (1) an exhaust emitter at the tailpipe with heat-haze distortion (screen-space UV offset via a scrolling normal map) plus a faint puff on throttle transitions; (2) a surface-type-driven off-road dust emitter that triggers whenever any wheel's ground material is dirt/grass; (3) a world-space camera-following mote/pollen system, ~500 instanced sub-pixel sprites in a 40m box, additive, tinted by sun colour, so low-angle light has something to catch; (4) kerb/underbody spark bursts on contact events, additive, with short streak trails. Combine (3) with light shafts from the sky-lighting side and the golden-hour frames stop looking like a vacuum.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "minor",
+      "shot": "01-hero-chase-golden.png, 03-noon-hard-light.png, 09-roadside-detail.png",
+      "issue": "The wheels never blur. In 09 (0 km/h) the five-spoke rim is crisply resolved; in 03 (92 km/h) and 01 (152 km/h) the rims are equally crisp dark discs. At 152 km/h a 19-inch wheel is turning at ~22 rev/s and should be an almost featureless smear with only a faint spoke ghost. This is a cheap, high-yield speed cue that is entirely absent. Related: at 92 km/h in 03 the car sits above a soft detached grey ellipse of shadow with no contact darkening at the tyre patches, so it reads as hovering rather than planted.",
+      "fix": "Swap the rim material to a radial-blur variant above ~30 km/h — either bake a 4-step angular blur into the spoke texture and cross-fade to it by angular velocity, or (better, once the velocity buffer from the motion-blur fix exists) let per-object rotational velocity feed the reconstruction blur directly. For the contact shadow, add a per-wheel contact-hardening term: a small dark radial decal at each contact patch, or enable contact-hardening in the shadow filter so the penumbra collapses to near-zero at the tyre and widens under the body.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "minor",
+      "shot": "08-car-detail-3q.png, 05-rain-wet-road.png",
+      "issue": "Depth of field and chromatic aberration are both mis-tuned. In 08 the hero 3/4 framing has the road surface only ~4-5m in front of the car already dissolved into featureless mush while the car itself is not crisply in focus either — the focal plane is too shallow and too near, so the shot has no sharp anchor. In 05, the centre lane line shows obvious red-on-one-side / blue-on-the-other fringing all the way down the frame, which at that magnitude reads as a rendering fault rather than a lens characteristic.",
+      "fix": "Widen the DOF circle of confusion: set the aperture so the near/far focus falloff spans at least 8m either side of the focal target for hero framings, autofocus on the car's bounding-sphere centre, and cap the max CoC at ~10px. Reduce chromatic aberration strength to roughly a third of current and make it radial-only (zero at frame centre, ramping with r^2) so it never fringes an object near the centre of the composition.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "blocker",
+      "shot": "03-noon-hard-light.png, 08-car-detail-3q.png, 09-roadside-detail.png, 06-drift-smoke.png, 10-hud-race.png",
+      "issue": "Cascaded shadow maps are producing nothing usable. At high noon in 03 the car casts only a diffuse grey smudge with no defined edge, the roadside embankment on the right casts nothing onto the verge, and the tree line on the ridge casts nothing onto the hillside. In 06 a dozen trees stand on open grass and not one puts a shadow on the ground. In 09 the car is side-on to a high sun and has zero cast shadow on the tarmac — the near-side flank and the road beneath it are the same value. In 10 a very low sun rim-lights the grass but the embankment casts no shadow across the road. Measured, 03 has a 1st-percentile luminance of 91/255 in the central band: there is no shadowed pixel in a hard-noon frame.",
+      "fix": "Verify CascadedShadows.ts is actually enabled and the directional light's shadow camera is bound to the sun each frame (this may be silently disabled by the 'ultra' tier path or a perf guard given the 19fps). Target 4 cascades over 8/25/80/300m, 2048px each, with stabilised (texel-snapped) cascade centres to stop crawl. Set normalBias ~0.02 and a small constant depthBias, and use PCF 3x3 with a filter radius that grows with cascade index so distant penumbrae soften. Critically, ensure terrain, scatter instances and props are all castShadow=true AND receiveShadow=true — the tree/embankment evidence suggests casters are excluded from the shadow pass entirely.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "blocker",
+      "shot": "01-hero-chase-golden.png",
+      "issue": "The frame labelled golden hour is cold blue twilight. Central-band mean RGB is 75/90/109 — blue is the highest channel and red the lowest, which is the exact inverse of a golden-hour spectrum. There is no sun in frame, no long raking shadows, no warm rim on the car's shoulder line or wing, and no warm/cool split between the sunlit and skylit sides of the hillsides. The car is a dark blue silhouette on dark blue tarmac against dark blue hills; only the tail lights carry any warmth. This is the money shot and it currently reads as a dull overcast dusk.",
+      "fix": "Fix the time-of-day → sun colour/intensity curve in Environment.ts. At sun elevation 5-8 degrees the directional light should be roughly 1.0/0.62/0.30 normalised with high intensity (blackbody ~2200-2800K plus Rayleigh extinction), while the sky/IBL fill stays cool (~9000-12000K) to create the warm-key/cool-fill split that defines the hour. Place the sun disc low and near-camera-left/right so shadows rake across the road at 15-25 degrees to the direction of travel. Confirm the shot's TOD parameter is actually reaching the sun — the current output looks like the warm sun term is being multiplied to near zero while ambient sky dominates.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "blocker",
+      "shot": "03-noon-hard-light.png, 07-dawn-vista.png, 09-roadside-detail.png, 05-rain-wet-road.png",
+      "issue": "Distance fog is a uniform achromatic milk wash rather than aerial perspective. In 03 the haze is already at ~60% opacity on a barn maybe 250m away and the hills at 2km sit at the same value and the same near-zero saturation as the mid-ground, so depth collapses into one grey plane. In 07 the dawn vista is so fogged that the entire mid-ground is a featureless pink-grey field and the layered ridges that should be the whole point of the shot have no value separation between them. Measured, 05 comes out at exactly R=G=B=107 — the fog has no hue at all. There is no height falloff (the fog sits at the same density up the hillsides as on the valley floor) and no directional inscatter, so the sun-facing side of the haze is not brighter than the away side.",
+      "fix": "Replace the linear/exponential grey fog with height-fogged aerial perspective in Environment.ts: exponential-squared density with an exponential height falloff (scale height ~120m) so valleys hold haze and ridges emerge, and tint the inscatter by sampling the sky in the view direction rather than using a constant colour, so the horizon toward the sun goes warm and bright and the anti-sun side goes cool blue. Push fog start well out — at noon you should still read crisp detail at 500m. Add a Mie phase term (Henyey-Greenstein, g~0.7) so looking within ~30 degrees of the sun the haze brightens dramatically; that single term is what gives Forza vistas their glow.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "blocker",
+      "shot": "01-hero-chase-golden.png, 04-night-headlights.png, 06-drift-smoke.png, 07-dawn-vista.png, 08-car-detail-3q.png",
+      "issue": "A very coarse dither/noise pattern is stamped over every surface, worst in the darks. The night sky in 04 and the terrain masses in 01 are visibly crawling with a high-amplitude speckle that looks like ordered-dither on an 8-bit buffer, not film grain. On the car paint in 08 the noise is strong enough to break up the body panels into a stippled texture, and on the hillsides in 01 it reads as if the terrain were made of gravel sprites. At night in 04 it is the single most visible element in the frame. It destroys any impression of smooth, physically-lit surfaces.",
+      "fix": "Two separate things to check in PostFX.ts. First, render the main pass and all intermediate post targets at HalfFloatType — a UnsignedByteType HDR target plus tone mapping is what forces aggressive debanding noise. Second, the debanding/grain amplitude is at least 5-10x too high; drop triangular-PDF dither to roughly 0.5-1.0 LSB of the final 8-bit output and apply it ONLY at the very end, after tone mapping, not per-pass (stacked passes are compounding it). If a separate film-grain term exists, cut it to under 2% and make it luminance-weighted so it fades out of the shadows rather than concentrating there.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "blocker",
+      "shot": "08-car-detail-3q.png, 03-noon-hard-light.png, 09-roadside-detail.png",
+      "issue": "The tone curve has no shoulder and no toe, so every frame lands in a narrow mid grey band. In the hero car shot 08 the 99th-percentile luminance across the central band is 147/255 — the brightest one percent of the frame does not even reach 60% grey. There is not one specular highlight on the paint, no clearcoat hotspot on the shoulder, no glint on the wheel rims, no bright edge on the glass. Conversely 03 bottoms out at 91/255 so there are no blacks. Everything sits between roughly 25% and 60% grey, which is why the frames look like unlit clay renders regardless of what the lighting is doing.",
+      "fix": "In Renderer.ts/PostFX.ts, move to ACES or an AgX/filmic curve with an explicit toe and shoulder and drive it from a physical exposure (EV100 from the sun intensity) rather than a fixed multiplier. The key symptom — highlights capped at 147 — suggests either the tone-mapping exposure is far too low for the light intensities being fed in, or specular energy is being clamped before tone mapping. Verify a mirror-like test material under the noon sun actually produces values above 1.0 in the HDR buffer. Then set the exposure target per time-of-day so noon reaches near-white on the road markings and dusk sits lower, instead of every shot converging on the same mid grey.",
+      "lens": "?"
+    },
+    {
+      "owner": "camera",
+      "severity": "blocker",
+      "shot": "02-cockpit-interior.png",
+      "issue": "The cockpit camera is inside the geometry. The frame is dominated by a huge untextured pale-blue steering wheel spoke assembly filling the lower-right two thirds, the top half is a black void where the roof interior should be, and the windscreen is split by a hard jagged polygon edge with the wing mirror geometry punching through it. On the left the camera sees straight out through the door into the front wheel and the road surface. There is also no interior lighting whatsoever — the cabin is pure black ambient with no skylight coming through the glass and no bounce onto the dash.",
+      "fix": "Reposition the cockpit camera to the driver eyepoint — roughly 0.62m above the seat base, 0.35m inboard of centreline, behind the wheel not inside it — and set near plane to ~0.05m so the wheel rim does not clip. Then the lighting owner needs interior ambient: the cabin currently receives no IBL through the glass. Add an interior-specific ambient/light probe or make the glass contribute transmitted skylight, otherwise the cockpit stays a black hole regardless of framing.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "major",
+      "shot": "01-hero-chase-golden.png, 03-noon-hard-light.png, 07-dawn-vista.png, 09-roadside-detail.png, 10-hud-race.png",
+      "issue": "The sky is empty in every daytime shot. There is no sun disc anywhere in the set, so nothing tells you where the light is coming from. There are no clouds with any volume — 01 and 06 have thin flat cirrus streaks that read as smeared 2D noise with no silver lining and no shading; 03, 09 and 10 are a completely featureless pale gradient. In 10 the sun is low enough to rim-light the grass gold, yet the sky above it has no sunset colour band at all, just the same pale grey-blue as noon. At night in 04 there are no stars and no moon.",
+      "fix": "In Sky.ts, render an actual sun disc with limb darkening at the correct angular size, with intensity that survives tone mapping so it blooms. Add a cloud layer with real shading — a raymarched or layered-billboard cumulus with a forward-scattering silver-lining term so cloud edges near the sun go bright — and drive cloud lighting from the same sun vector, so at dawn/dusk the undersides go warm and the tops stay cool. The daytime sky gradient must respond to sun elevation: at the elevation implied by shot 10 the horizon band should be strongly orange grading to deep blue at zenith. At night add a star field with a milky-way band and a moon that motivates the ambient.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "major",
+      "shot": "03-noon-hard-light.png, 08-car-detail-3q.png, 09-roadside-detail.png, 06-drift-smoke.png",
+      "issue": "There is no indirect bounce anywhere. In 09 the car's lower flank and the inside of the wheel arches are the same value as the upper flank — a red car sitting on bright tarmac in strong sun should have a clearly brighter, warmer underside from road bounce, and the sills should catch it. In 06 a car sitting on green grass has no green bounce into the arches or under the doors. In 03 the terrain shows no ambient occlusion in the creases where the embankment meets the verge. Every surface is being lit by a single uniform ambient term with no directionality, which is why materials read as flat vinyl.",
+      "fix": "Ship a proper IBL: generate the environment cubemap from the actual sky each time-of-day change, convolve it to an irradiance SH set, and use it as the diffuse ambient instead of a constant AmbientLight. Add a ground-colour hemisphere term whose lower hemisphere is sampled from the material under the vehicle (tarmac grey for road, saturated green for grass) so bounce colour changes with surface. That alone will make the car's lower body respond to what it is standing on.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "major",
+      "shot": "08-car-detail-3q.png, 09-roadside-detail.png, 03-noon-hard-light.png",
+      "issue": "Nothing is grounded. The car in 08 and 09 has no contact darkening where the tyres meet the tarmac — the tyre contact patch is exactly as bright as the road 2m away, so the car reads as pasted onto a photo of a road. In 03 the grass tufts along the verge float on the ground plane with no darkening at their base. Combined with the missing cast shadows this is the number one reason the frames look like a viewport screenshot rather than a scene.",
+      "fix": "Enable a proper SSAO/GTAO pass in PostFX.ts with a world-space radius around 0.5-1.0m, applied to the ambient/IBL term only (never to direct light). Separately, add a cheap per-wheel contact-shadow blob or a short-range contact-shadow raymarch from the depth buffer so the four contact patches darken hard even when the CSM cascade is too coarse to resolve them. Also add base darkening into the grass/scatter shader (vertex-colour AO gradient toward the root) so vegetation reads as growing out of the ground.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "major",
+      "shot": "04-night-headlights.png",
+      "issue": "Night is a dimmed day with one flashlight. The headlight throw is a hard-edged triangular pool on the tarmac with a razor cutoff at its perimeter and no falloff gradient — it looks like a projected texture, not light. There is no volumetric shaft in the air, no spill onto the verge or the guardrail immediately beside the pool, and no light bouncing back up onto the car's own bonnet and bumper. The car itself is a flat black silhouette with no cool moonlight or skyglow on its upper surfaces, so it has no form at all. Meanwhile a single conifer at mid-distance is lit bright yellow-green with no light source explaining it, and the tail lights, while bright, throw no red spill onto the road behind. Mean frame luminance is 21/255 with a 50th percentile of 16 — most of the frame is unreadable mush.",
+      "fix": "Rebuild the night lighting in Environment.ts. Give the headlights real spotlights with a soft penumbra (penumbra ~0.4-0.6, two per lamp: a tight hot core and a wide dim spill) plus inverse-square falloff, and let them actually illuminate the guardrail, grass and terrain — currently only the road appears to be a receiver. Add a cheap volumetric/god-ray pass along the beam so the cones are visible in air. Add a moon/skyglow ambient at roughly 6500-9000K at low intensity so the car's roof, wing and shoulder line separate from the background with a cool edge. Raise the night exposure target so the p50 sits nearer 35-45/255 with the beam as the highlight. Investigate the self-lit tree — it looks like unlit or emissive vegetation ignoring the night light rig.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "major",
+      "shot": "05-rain-wet-road.png",
+      "issue": "The rain shot's lighting contradicts itself. Heavy rain and full overcast are established by the fog and streaks, yet a hard direct-sun specular streak burns down the centre-right of the road, complete with a blown white hotspot at the vanishing point — under that overcast the sun should be a broad diffuse source with no sharp glint. The wet road also only reflects that one light source: there is zero reflection of the guardrail, the trees, the hillside or the car itself in the tarmac, so the surface reads as dry asphalt with white blobs painted on rather than a wet mirror. Puddle specular blobs are also uniformly sized and evenly spaced, showing the underlying tiling.",
+      "fix": "When the weather state is wet/overcast, blend the sun into a large-area diffuse source (drop directional intensity hard and raise the sky IBL) so the specular streak becomes a soft broad sheen instead of a point glint. Then make the wet road actually reflective: drive roughness down toward 0.08-0.15 on the wet mask and feed it a screen-space reflection or at minimum a per-frame planar reflection of the car, guardrail and horizon so the tarmac carries the scene. Break the puddle mask with a low-frequency world-space noise so the specular response varies in scale and is not evenly tiled.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "major",
+      "shot": "10-hud-race.png, 09-roadside-detail.png",
+      "issue": "Specular aliasing on the grass rim light in 10 is severe — the sunlit grass cards along both verges have exploded into hard white sparkle with jagged single-pixel edges, clipping to pure white with no roll-off, and there is a stray horizontal white streak across the road at mid-distance. This is the one shot where a low sun is genuinely raking the scene, and the effect is ruined by clipped, crawling highlights. In 09 the bonnet similarly blows to flat white while the flank stays matte, which reads as a shading discontinuity rather than a highlight.",
+      "fix": "Add specular anti-aliasing (Toksvig or normal-variance-to-roughness) to the vegetation and paint materials so high-frequency normals raise roughness at distance. Clamp per-pixel HDR luminance before bloom (a firefly clamp around 8-12 units) to stop single texels from clipping, and give the tone curve a real shoulder so rim light rolls into white over a range instead of hitting the ceiling instantly. Investigate the horizontal white streak — it looks like a degenerate billboard or a bloom smear artefact.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "major",
+      "shot": "all shots",
+      "issue": "The renderer is at 19fps at 1920x1080 with pixelRatio 1 on an Apple M4, with only 432 draw calls, 1.55M triangles and 136 shader programs. That is far below what this scene should cost, and it strongly suggests the shadow, AO and reflection features that these frames are visibly missing are being force-disabled by a perf guard — which would explain why every finding above reduces to 'the expensive lighting feature is not running'. You cannot art-direct your way out of this; the budget has to exist before the lighting can.",
+      "fix": "Profile before adding any of the above. 136 programs on 432 draw calls means near-total shader permutation explosion and no material sharing — consolidate. Check for a full-resolution multi-pass post chain (each extra full-res HDR pass at 1080p is expensive), for shadow map resolution/cascade count set absurdly high, and for per-frame environment map regeneration. Target 60fps with 4 CSM cascades and half-res AO before re-enabling anything else, and remove whatever tier-based guard is silently switching lighting features off in the 'ultra' path.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "minor",
+      "shot": "06-drift-smoke.png, 05-rain-wet-road.png",
+      "issue": "The drift shot has no tyre smoke at all — the frame that exists specifically to show smoke lighting shows none, so there is no scattering volume in the scene to demonstrate that particles pick up the low sun. Likewise in the rain shot there is no spray or rooster tail behind the car, so the headlight/skylight has nothing to scatter through. Losing both means the set has zero examples of light interacting with a participating medium, which is a large part of what sells Forza's weather frames.",
+      "fix": "Get smoke and spray emitting, then light them: use soft (depth-faded) particles with a per-particle lighting term that samples the sun direction so the sun-facing side of each puff is bright and warm and the shadow side goes cool, plus a strong forward-scatter boost when the camera is looking toward the sun through the plume. Spray behind the tyres in rain should be a fine white mist with the same forward-scatter term so headlights and low sun blow through it.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "blocker",
+      "shot": "02-cockpit-interior.png",
+      "issue": "There is no interior. The cockpit camera resolves to three untextured beige/silver beams meeting at a hub — a steering wheel with no rim section, no grip, no boss, no airbag pad, no spoke taper. Behind it is a flat navy slab. No instrument binnacle, no dash top, no vents, no centre stack, no seats, no door card, no A-pillar trim, no headliner, no rear-view mirror. Worse, the cabin has no side wall: at frame-left you look straight through where the door should be and see the front tyre tread and the tarmac. The bodyshell is a single-sided skin with an empty void inside.",
+      "fix": "Build a real interior shell in VehicleModel.ts: closed inner bodyshell (inverted-normal cabin liner so you cannot see out through the doors), a dash volume with a raised binnacle and a recessed centre stack, two bucket seats with squab/bolster separation, door cards with an armrest and a pull, an A-pillar with trim, a windscreen header, and a rear-view mirror on a stalk. The steering wheel needs a torus rim (~370mm dia, ~32mm section), three spokes with fillets, and a hub boss; give it a dark leather roughness ~0.6 rather than the current flat beige. This is the single largest gap in the whole set.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "blocker",
+      "shot": "09-roadside-detail.png, 03-noon-hard-light.png",
+      "issue": "Proportions are wrong in the two ways that matter most. (a) Front overhang: in the 09 side profile the nose tip sits roughly 1.9 front-wheel-diameters ahead of the front axle centre — real coupes run 0.5–0.7. The result is a long flat slab of bodywork hanging off the nose with nothing in it, which reads as a 1970s land yacht, not a mid-engine-adjacent performance coupe. (b) Track width: the straight-on rear view in 03 shows zero tyre outside the bodywork on either side — the rear tyres are completely swallowed by the body, so the car reads as sitting on a plinth with skirts. Combined, the silhouette has no stance.",
+      "fix": "In VehicleModel.ts re-space the hardpoints: pull the front axle forward until front overhang ≈ 0.6 × wheel diameter and the dash-to-axle shortens correspondingly; keep wheelbase ≈ 3.0–3.2 × wheel diameter. Widen front and rear track so the tyre outer sidewall sits 10–20mm inboard of the arch lip and is clearly visible in a straight-on rear elevation, and flare the arches over it. Match front and rear wheel diameter (currently the front reads visibly larger than the rear in 09) or make the rear larger, never the front.",
+      "lens": "?"
+    },
+    {
+      "owner": "physics",
+      "severity": "blocker",
+      "shot": "06-drift-smoke.png",
+      "issue": "The drift shot is a crash. The car is airborne at roughly 40° nose-down pitch with a large roll component, all four wheels clear of the ground, 27m off the racing line in a field of trees, with the HUD reading OFF TRACK. It reads as a physics blow-up or a terrain penetration recovery impulse, not as weight transfer. There is no yaw-with-grip pose anywhere in the set: no outside-front loaded, no inside-rear unloaded, no visible body roll on any frame.",
+      "fix": "In VehiclePhysics.ts clamp body pitch/roll to sane envelopes (±8° roll, ±5° pitch under normal load) and hard-limit the suspension travel so the chassis cannot separate from the contact plane; add an airborne-detection state that stabilises attitude toward the terrain normal rather than letting the rigid body tumble. Then add real load-transfer: on a handbrake drift the outside-front spring should compress visibly, the inside-rear extend, and the chassis should carry 4–6° of roll and 15–35° of yaw relative to velocity. Re-shoot 06 on tarmac with the car sideways and planted.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "blocker",
+      "shot": "09-roadside-detail.png, 03-noon-hard-light.png, 10-hud-race.png",
+      "issue": "The car is wearing three unrelated placeholder materials with no design logic. The entire bonnet and roof are a flat silver-white; the flanks are red; the rockers, nose cap, rear valance, diffuser, number-plate panel and mirror housings are a muddy olive/khaki that looks exactly like an untextured default albedo. In 03 the whole rear bumper is an olive chevron. No shipping car has a khaki sill and a bare-metal bonnet on a red body — it reads as unassigned materials, not a livery.",
+      "fix": "In VehicleModel.ts audit every mesh's material assignment: body panels get the single paint material, rockers/valances/splitter/diffuser get a dark satin plastic (albedo ~0.03, roughness ~0.7), mirror caps get either body colour or gloss black, glass gets the glass material. Kill the olive entirely — it is almost certainly an unassigned MeshStandardMaterial default. If a two-tone is wanted, make it a deliberate stripe with a hard edge and a pinstripe, not a whole silver bonnet.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "08-car-detail-3q.png, 09-roadside-detail.png",
+      "issue": "There are no panel gaps or shut lines. The body is one continuous lofted skin from nose to tail — no door cut, no bonnet cut, no bootlid cut, no bumper split. What is there instead is worse: rows of small dark dashes/dots running along the shoulder line, the rocker and the rear deck, which read as z-fighting between coincident panel meshes or a stippled decal, not as a shut line. There are also no character lines — the flank is a single continuous convex surface with no crease, no undercut, no feature line running into the rear haunch.",
+      "fix": "In VehicleModel.ts model real shut lines as ~4mm chamfered channels (inset loop + bevel) so they self-shade and catch a highlight on each side, and bake a thin AO strip into them. Delete whatever is producing the dotted rows — if it is two coplanar panel meshes, offset them or merge them. Add at least two hard creases: a shoulder line running from the front arch peak into the rear haunch, and a lower feature line above the sill, both with a small fillet so they read as a specular break rather than a shading break.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "03-noon-hard-light.png, 04-night-headlights.png, 01-hero-chase-golden.png",
+      "issue": "The lights are painted rectangles, not assemblies. In daylight (03) the tail lamps are two small black ladder-shaped rectangles that read as radiator grilles bolted to the tail — no lens, no reflector, no housing depth, no chrome bezel. At night and in the chase shots the same area becomes a single flat orange emissive bar with visible dithered pixel dropout, so it looks like a broken LED strip. The front has no headlamp assembly at all: in 09 the nose is a blank slab with a khaki panel where the lights should be, and in 04 the beams emerge from nothing with no glowing lens on the car.",
+      "fix": "In VehicleModel.ts model each lamp as a recessed housing: a dark reflector cup with a modelled bulb/LED element, a separate clear lens with transmission ~0.9 and IOR 1.5 sitting proud, and a body-coloured bezel. Drive the emissive on the element only, at a level that survives daytime (visible dark red glass by day, ~4–8 nits emissive by night) and clamp it so bloom does not flatten it to a solid orange bar. Add front headlamp assemblies with a visible lit lens element at night, plus separate brake, indicator and reverse elements.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "09-roadside-detail.png, 08-car-detail-3q.png",
+      "issue": "Wheels and brakes fail the closest scrutiny. The orange/red X-shaped 'brake' geometry is drawn on top of the spokes, in front of the rim face, and it rotates with the wheel — front and rear show the X at different clock angles in the same frame, which is the classic caliper-parented-to-wheel bug. There is no brake disc face behind the spokes, no vented disc slots, no caliper body with pads and a bridge. The rim is a flat spun starburst with no lip, no barrel depth, no bolt pattern and no centre cap. The tyres are plain black tori: no sidewall bulge at the contact patch, no shoulder radius, no tread band, no sidewall lettering, and a dithered noisy silhouette edge.",
+      "fix": "In VehicleModel.ts split the wheel into two nodes: rim+tyre (parented to the spinning hub) and disc+caliper (parented to the upright, inheriting steer but never spin). Model a real vented disc (two faces with a slotted gap) sitting behind the spokes, and a caliper body with four visible pistons at ~10 o'clock. Give the rim a proper barrel with a polished lip and a recessed centre face with 5 lug holes. Give the tyre a real cross-section — squared shoulders, a slight bulge above the contact patch, a tread band with block geometry or at minimum a tread normal map, and embossed sidewall lettering.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "08-car-detail-3q.png, 10-hud-race.png, 03-noon-hard-light.png",
+      "issue": "The paint has no clearcoat. There is not a single environment reflection anywhere on the body — no horizon line bending across the flank, no sky gradient on the bonnet, no metallic flake sparkle. The flanks are a flat matte red-to-black vertical gradient, which is why the car reads as vinyl-wrapped clay. What is there instead is a uniform-width hot white fresnel rim tracing the entire silhouette in 10 and blowing to pure white on the rear shoulder in 03 — a constant-width rim term with no roughness or curvature dependence, which is a dead giveaway of a fake rim light rather than a real specular response.",
+      "fix": "Switch the body to MeshPhysicalMaterial with clearcoat 1.0, clearcoatRoughness ~0.03, base roughness ~0.35, metalness ~0.9, and a flake normal map at high tiling. Feed it a real IBL from Environment.ts (a proper PMREM of the sky plus a ground bounce) so the flank picks up a sharp horizon reflection. Remove or heavily attenuate the additive rim term — a car's edge highlight should come from the environment, be widest where curvature is tightest, and disappear where the surface faces away from the sky.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "major",
+      "shot": "03-noon-hard-light.png, 10-hud-race.png, 09-roadside-detail.png",
+      "issue": "The car floats. There is no contact shadow or AO at any tyre patch — in 10 the tarmac texture reads at full brightness right up to the sill line, and in 09 you can see lit road under the car. In 03 the only shadow is a large soft grey ellipse detached from the car and offset behind/right of it, with no connection to the wheels, which reads as a blob shadow or a cascade with a massive depth bias. A midday sun should produce a hard, dark, tightly-attached shadow under the sills and a black wedge at each contact patch.",
+      "fix": "In CascadedShadows.ts add a tight near cascade (~8m) around the vehicle at high resolution with normal-offset bias instead of large constant depth bias, so the shadow stays welded to the contact patches. Add a per-wheel contact-shadow (a small dark projected quad or a capsule AO term) that darkens the tarmac in a 0.3m radius under each tyre. Verify the shadow direction matches the sun vector — the offset in 03 suggests the shadow caster matrix and the light direction disagree.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "major",
+      "shot": "09-roadside-detail.png, 08-car-detail-3q.png",
+      "issue": "Stray and broken geometry all over the car. In 09 a white flat splitter plate juts forward at ground level like a snowplough, detached from the bodywork at both ends and extending below the tyre contact line so it intersects the tarmac. A thin pale blade sticks out horizontally from under the rear bumper behind the rear wheel in both 08 and 09. The door handle is a cluster of four small grey cylinders plus a floating beige rectangle, and it is mounted on the front fender rather than the door. The mirrors are flat olive boxes on straight sticks with no glass, no housing shape and no stalk taper.",
+      "fix": "In VehicleModel.ts: weld the splitter into the front valance and raise its leading edge to sit ~60mm above the contact plane; find and delete the stray blade primitive behind the rear wheel; replace the cylinder cluster with a single recessed flush door handle placed on the door skin at beltline-minus-100mm; rebuild the mirrors as a teardrop housing with an actual reflective glass face and a tapered stalk into the A-pillar base.",
+      "lens": "?"
+    },
+    {
+      "owner": "camera",
+      "severity": "major",
+      "shot": "02-cockpit-interior.png, 01-hero-chase-golden.png",
+      "issue": "Two framing failures. The cockpit eye point in 02 is inside the steering wheel and roughly at hub height, so the wheel fills 60% of the frame and the road is barely visible under it — the driver's eye should be above and behind the rim, seeing over it. The hero chase shot in 01 is worse for a money shot: the car occupies about 8% of frame height, sits dead centre with the horizon at 45%, and the foreground tarmac eats the bottom 60% of the frame. There is no drama, no lean, no low angle, and the car is too small to read any of its detail.",
+      "fix": "In CameraRig.ts move the cockpit eye point to ~0.62m above the seat base and ~0.35m behind the wheel plane, so the rim occupies the lower third. For the chase hero, drop the camera to ~1.1m height, pull in to ~6m distance, narrow FOV to ~50°, and add yaw lag so the camera trails the outside of the corner — the car should fill 25–30% of frame width with the horizon high and the road falling away.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "major",
+      "shot": "08-car-detail-3q.png, 04-night-headlights.png, 01-hero-chase-golden.png",
+      "issue": "Heavy blue-noise dithering is applied across the whole frame and it lands hardest on the one surface that must be glassy: the car's paint. In the 08 close-up the entire body reads as sandpaper — a fine speckle pattern over every dark red gradient. In 04 the black bodywork and the tarmac are pure noise. This destroys any chance of the paint reading as a reflective clearcoat, because the specular gradient is being chopped into stipple before the viewer can read it.",
+      "fix": "In PostFX.ts the dither amplitude is far too high — drop it to ±0.5/255 applied only at the final 8-bit quantisation step, after tone mapping, not before. Confirm the render targets are HalfFloat rather than 8-bit (banding in the HDR chain is likely what the dither is compensating for). If dither is being used to fake alpha coverage on any car material, replace it with real alpha blending or MSAA-resolved alpha-to-coverage.",
+      "lens": "?"
+    },
+    {
+      "owner": "car-model",
+      "severity": "minor",
+      "shot": "08-car-detail-3q.png, 09-roadside-detail.png",
+      "issue": "The rear wing is a flat plank on two straight vertical posts, mounted wider than the bodywork with visible daylight all around it and no relationship to the rear deck. It has no aerofoil section (no camber, no leading-edge radius, no trailing-edge taper), no gurney, no swan-neck, and the endplates are tiny black tabs. From 3/4 it looks like a shelf bolted on.",
+      "fix": "In VehicleModel.ts give the wing a real aerofoil profile lofted along its span (thicker leading edge, sharp trailing edge, ~8° angle of attack), taper the span so it ends inboard of the rear quarter shoulders, add proper endplates with a curved outer profile, and mount it on swan-neck uprights that meet the deck with a visible base plate.",
+      "lens": "?"
+    },
+    {
+      "owner": "vehicle-fx",
+      "severity": "minor",
+      "shot": "06-drift-smoke.png, 05-rain-wet-road.png",
+      "issue": "The car generates no evidence of what it is doing. In 06 the HUD reads 41° drift at 114 km/h with a 1.9x multiplier and there is not a single smoke particle, dust puff or scuff on the ground — the car is silent in the image. In 05 the car is doing 125 km/h in visible rain on soaked tarmac and the tyres throw no spray, no rooster tail, no arch mist, and the paint carries no beading or streaking.",
+      "fix": "In VehicleFX.ts emit tyre smoke from each wheel contact point proportional to slip ratio, with an initial velocity along the slip vector, expanding soft billboards with a 1.5–2.5s life and a lit smoke shader that picks up the sun. Emit a persistent skid decal at the same contact points. For rain, spawn a tapered spray plume behind each tyre scaled by speed and surface wetness, plus a fine mist inside the arches, and add a wetness term to the body material (raise clearcoat, lower roughness, add vertical streak normals on the flanks).",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "blocker",
+      "shot": "09-roadside-detail.png, 04-night-headlights.png, 10-hud-race.png",
+      "issue": "The hero speed readout is set in a monospace fallback face with a SLASHED ZERO — clearly visible at 1:1 in 09 ('0') and 04 ('70'). That is a code-editor glyph convention, not a motorsport one, and it is the loudest 'a programmer made this' signal in the whole frame. It is also weight-light and optically unrelated to the lap timer above it, which uses a proportional sans (the '0' in '3:40' is NOT slashed while the '0' in the '.097' milliseconds IS). So the two most important numbers on screen are in two different typefaces.",
+      "fix": "Ship one embedded numeric family for all HUD figures — a condensed grotesque or a variable font with a real weight axis. Kill the slashed zero explicitly with font-feature-settings:'zero' 0 and remove every monospace fallback from the font stack in hudStyles.ts. Define exactly one numeric token set (hero / value / caption) and bind speed, gear, lap time, milliseconds, sector times and drift score to it.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "blocker",
+      "shot": "03-noon-hard-light.png, 04-night-headlights.png, 09-roadside-detail.png, 10-hud-race.png",
+      "issue": "Text-on-text collision on the tachometer: the 'RPM x1000' caption is drawn directly over the '4' major-tick label, so the dial reads 'RPM 41000' in every single shot. The '4' graduation is therefore permanently unreadable while 0, 2, 6 and 8 are visible — an asymmetric, obviously broken scale. This is not subtle; it is legible as a bug at 100% zoom in the thumbnail.",
+      "fix": "Move the unit caption off the tick ring entirely — place it inside the dial, centred, ~14px below the speed value baseline (or drop it and put 'RPM' on the arc's outer edge). Reserve an angular exclusion zone around the 12-o'clock tick so no label can ever be placed there, and lay out tick labels on a computed radius rather than a hardcoded offset.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "blocker",
+      "shot": "03-noon-hard-light.png, 04-night-headlights.png, 07-dawn-vista.png, 10-hud-race.png",
+      "issue": "HUD panels are flat alpha over the scene with no backdrop filter and no opacity floor, so the panel fill takes the colour of whatever is behind it. Sampled interior of the lap panel: RGB(33,45,61) at night, RGB(93,108,124) at noon, RGB(72,67,69) warm mauve at dawn — a 60-unit luminance swing and a full hue flip. Consequence: in 03 the top-right leaderboard almost vanishes (the '4/5/6/7' row indices and 'POSITION' label drop to roughly 1.4:1 against their own panel), and in 04 the gauge dial ring and 'RPM x1000' caption disappear into the black road. Legibility is currently a function of scene luminance, which means the HUD is unreadable in a predictable fraction of gameplay.",
+      "fix": "Give every panel a single opaque token fill (e.g. #10141Ac at 0.82 minimum) plus backdrop-filter: blur(12px) saturate(0.6) so the tint is neutralised, and drop a 1px hairline border at 8% white. For the gauge, which has no panel, add a soft radial scrim behind the dial and a 1px dark outline on the ticks and needle so it holds against both black tarmac and blown-out sky.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "blocker",
+      "shot": "06-drift-smoke.png, 10-hud-race.png, 05-rain-wet-road.png",
+      "issue": "There is no title-safe area. The tachometer's 'km/h' caption baseline sits at y≈1075 of 1080; the '0' and '8' tick labels sit on the last few scanlines; the CIRCUIT minimap panel bottom edge terminates at y≈1075; and in 06 the drift panel's bottom rounded corners are physically clipped by the frame — the '362' score has no descender room and the panel's radius is cut into a straight edge. Everything in the bottom band is jammed against the bezel.",
+      "fix": "Apply a global 48px (4.5%) safe inset on all four edges of the HUD root and lay out from that inset, not from the viewport. Re-anchor the gauge cluster, minimap and drift panel inside it. Add an overflow guard in dev builds that logs any HUD element whose bounding box intersects the outer 4% ring.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "blocker",
+      "shot": "02-cockpit-interior.png, 01-hero-chase-golden.png, 04-night-headlights.png",
+      "issue": "No anti-aliasing is running at all. In 02 the windscreen aperture against the black headliner is a raw staircase with 8-10px steps — the single most 'WebGL demo' artefact in the set — and the A-pillar and roof silhouettes are hard sawtooth. In 01 the distant road markings and mountain ridgelines crawl with the same jaggies. Compounding it, a coarse ordered/blue-noise dither is stippling every dark value: the entire black interior in 02 and the whole night road and sky in 04 are visibly speckled, which reads as compression damage rather than film grain.",
+      "fix": "Enable TAA (or SMAA 1x as a floor) in PostFX.ts — at pixelRatio 1 there is currently nothing resolving edges. Separately, reduce the dither amplitude to ≤1/255 and move it to the very end of the chain, after tone mapping and in display space; right now it looks like it is being applied at high amplitude in linear space where it gets amplified in the shadows.",
+      "lens": "?"
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "blocker",
+      "shot": "report.json",
+      "issue": "19 fps on an Apple M4 at 1080p with pixelRatio 1, 432 draw calls, 1.55M triangles, 136 shader programs. Those scene stats are trivial — an M4 should be at 120+ fps. Something in the frame is pathological, not the scene complexity. 136 programs for 126 geometries also suggests per-material shader permutation blowup and likely runtime recompiles. At 19 fps the game is not shippable regardless of how the stills look, and any motion-blur or TAA work will be tuned against a wrong frame time.",
+      "fix": "GPU-timestamp the post chain pass by pass before touching the scene — with these draw-call numbers the cost is almost certainly in PostFX (full-res SSAO/bloom mip chain) or in cascaded shadow map resolution/cascade count. Cap shadow atlas, run SSAO and bloom at half res, and dedupe materials so the program count drops toward ~20. Re-measure and gate the visual pass on a 60 fps floor.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "major",
+      "shot": "10-hud-race.png, 06-drift-smoke.png, 07-dawn-vista.png",
+      "issue": "Five panels, five unrelated visual languages. The lap panel is light slate with an ~8px radius and no border; the leaderboard is near-black with a ~6px radius and a 1px light border; the minimap is a navy vertical gradient with a ~10px radius; the gear chip is a ~14px superellipse; the OFF TRACK toast is square-cornered with a red left bar while the OFF TRACK pill in 07 is fully rounded with an amber outline. Nothing shares a radius, a fill, a border treatment or a padding value. It looks like five people each built one widget.",
+      "fix": "Define a token layer in hudStyles.ts — one radius (8px), one fill, one border, one shadow, one padding scale on a 4px grid — and rebuild every panel from it. Allow exactly two variants: 'panel' (persistent) and 'alert' (transient), differentiated only by accent colour, never by geometry.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "major",
+      "shot": "07-dawn-vista.png",
+      "issue": "The OFF TRACK state is rendered twice, simultaneously, in two different places and two different visual treatments: a grey toast top-left under the lap panel ('OFF TRACK / watch the limits', red bar, red caps) AND an amber-outlined pill bottom-centre above the drift meter ('OFF TRACK'). Two components own the same state. In 06 only the top-left toast appears, so the behaviour is also inconsistent between frames.",
+      "fix": "Give the off-track state a single owner and a single presentation. Recommend killing the top-left toast entirely (that corner belongs to timing) and keeping one bottom-centre alert with a defined enter/exit animation. The secondary copy ('find your way back' / 'watch the limits') is two different strings for one state — pick one and put it in a string table.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "major",
+      "shot": "07-dawn-vista.png, 08-car-detail-3q.png, 09-roadside-detail.png, 10-hud-race.png",
+      "issue": "Sentinel values are leaking into the leaderboard: all four rivals show '-99.9' in red, identically, in four of ten shots. That is a clamp constant rendered as a real gap. Separately the board only lists P4-P8 — the actual race leaders P1-P3 are never shown, so the player can never see who is winning, and the panel is 60% dead rows of identical numbers. The 'P' prefix in the 'P8' readout is also baseline-set to the small caption size while the '8' is at hero size, so the two sit on visibly different optical baselines.",
+      "fix": "Format any delta beyond a sane bound (say ±60s) as an em-dash, not the raw clamp. Window the board to show P1-P3 plus the player's ±1 neighbours with an ellipsis row between. Set 'P' and '/8' as a single caption-size lockup optically centred on the hero numeral's cap height, not on its baseline.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "major",
+      "shot": "10-hud-race.png, 04-night-headlights.png",
+      "issue": "The minimap is broken on several counts at once. The cyan heading arrow is drawn ~25px away from the player marker, floating detached in empty space — it reads as a rendering bug. The player marker itself is a circle with a horizontal bar through it, which reads as a 'no entry' sign, not a car. None of the seven rivals appear on the map despite being tracked in the leaderboard. There is no start/finish line, no corner markers, no distinction between driven and remaining route — the whole circuit is one undifferentiated 2px aliased grey line. The checkpoint pips on the left-hand straight overlap into an illegible smear of four blobs. The map is north-up static with no heading rotation, and race progress is expressed as '61%', which is not a quantity any driver reasons about.",
+      "fix": "Weld the heading indicator to the marker (draw as a single rotated chevron at the marker's transform). Replace the barred circle with a filled chevron. Plot rival dots with position labels. Split the route stroke into driven (dim) and remaining (bright) segments, add a start/finish tick. Space checkpoint pips by arc length with a minimum 6px separation and collapse overlaps. Replace '61%' with lap distance remaining or next-corner distance, and offer heading-up as the default orientation.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "major",
+      "shot": "10-hud-race.png, 06-drift-smoke.png, 07-dawn-vista.png",
+      "issue": "The lap panel's internal layout is not on a grid and carries a real data bug. There is ~30px of dead vertical space between the big timer and the BEST/LAST row, making the panel look half-empty. The S1/S2/S3 columns are unequal — dividers land at ~78px and ~137px, giving a 78/59/rest split — so the three sectors are not a three-column grid. The S1/S2/S3 labels render at roughly 7px, which is illegible at 1080p and would be unreadable on a TV. The BEST placeholder '--:--.---' and the S1 placeholder are tinted PURPLE, i.e. the personal-best accent colour, while holding no data at all — the HUD is signalling a purple split on an empty field. And S3 displays the full running lap time ('3:40.097' when the lap timer reads '3:40.097'), not a sector split.",
+      "fix": "Rebuild the panel on a 4px baseline grid, collapse the dead space, and set the sector row as three equal-fraction columns with dividers on the column boundaries. Raise sector labels to 11px minimum with 0.08em tracking. Placeholders must be neutral grey — reserve purple strictly for a confirmed session-best split. Fix S3 to show the sector delta, not the cumulative lap time.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "major",
+      "shot": "10-hud-race.png, 03-noon-hard-light.png, 04-night-headlights.png",
+      "issue": "The tachometer is half a real gauge. It encodes RPM twice — a thick cyan fill arc AND a needle — and the fill arc is stroked on a larger radius OUTSIDE the tick ring, so it floats detached from the scale it is supposed to be measuring, and at low RPM it visually covers the leftmost minor ticks and the '0' label. The redline is a desaturated maroon (~#8A5A5A) that reads as a disabled state rather than a warning. The shift-light strip above the dial is a row of faint grey dashes that never illuminates in any of the ten shots and is invisible against both the bright road in 03 and the black road in 04 — a dead element. Two faint vertical bars sit between the gear chip and the dial with no apparent function, reading as leftover geometry.",
+      "fix": "Pick one encoding: keep the needle and reduce the arc to a thin progress trace INSIDE the tick ring, or drop the needle. Move the arc radius inside the graduations so it reads as part of the dial. Make the redline a saturated warning red with a hard-edged start at the redline tick and drive the shift strip with actual RPM (amber → red → flashing white at the limiter) with a visible unlit state. Delete or explain the two vertical bars beside the gear chip.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "minor",
+      "shot": "01-hero-chase-golden.png, 09-roadside-detail.png, 10-hud-race.png",
+      "issue": "The speed value is centre-aligned, not tabular-locked. Measured glyph extents in the same 260px window: '151' spans x=1810-1876, '0' spans x=1829-1853, '92' spans x=1817-1861. The number's left edge migrates 19px and its right edge 27px purely as a function of digit count, so at speed the hero readout physically slides sideways every time it crosses 9→10 and 99→100. In motion this is a constant horizontal shimmer at the exact point the player's eye rests. (The lap timer is correctly tabular — the decimal point lands at x=92-96 in every frame — so the fix already exists elsewhere in the codebase and was simply not applied here.)",
+      "fix": "Right-align the speed value inside a fixed-width box sized for three digits, with font-variant-numeric: tabular-nums, and keep the unit caption centred on the dial rather than on the value. Same treatment for the drift score, which currently centres a comma-grouped monospace number.",
+      "lens": "?"
+    },
+    {
+      "owner": "hud",
+      "severity": "minor",
+      "shot": "07-dawn-vista.png, 06-drift-smoke.png, 10-hud-race.png",
+      "issue": "Colour is decorative rather than semantic. The same cyan (~#29B6F6) simultaneously means engine RPM, race progress percentage, the player's heading arrow and the 'YOU' leaderboard row — four unrelated meanings on one hue. Amber means both drift multiplier and off-track warning. Magenta means both personal-best and 'no data'. Red means both a time deficit and the engine redline. The drift bar adds a fifth, unrelated cyan→amber→red gradient that appears nowhere else. Meanwhile the drift score ('2,608' / '362') — the actual reward the mechanic exists to deliver — is the smallest, dimmest, greyest element in its own panel, subordinate to a decorative bar.",
+      "fix": "Define four semantic roles only: neutral (information), player/self (one accent), warning (amber), danger (red). Bind every element to a role. Reserve purple exclusively for confirmed session bests. Invert the drift panel hierarchy so the accumulating score is the hero numeral and the angle and multiplier are captions.",
+      "lens": "?"
+    },
+    {
+      "owner": "sky-lighting",
+      "severity": "blocker",
+      "lens": "integrator-profiling",
+      "shot": "all (measured, not visual)",
+      "issue": "The sky is the single most expensive object in the frame. A render-cost ablation (tools/probe4.mjs) at 1920x1080 on an Apple M4 measured: baseline 24fps; hiding the sky group (ONE triangle, one mesh - a full-screen pass) gains +13fps, more than terrain (+9), road, props, scatter, traffic and the entire post chain combined. The sky shader is severely fill-rate bound - it is running a full per-pixel atmospheric raymarch/LUT evaluation for every pixel of a 1080p framebuffer every frame, including all the pixels that are later covered by terrain.",
+      "fix": "Stop evaluating the expensive sky per full-res pixel per frame. Do at least: (1) render the sky dome into a low-resolution offscreen target (e.g. 256x128 equirect or a 64px cubemap) and only re-render it when the sun/weather actually changes materially, sampling that cheap texture in the real sky pass; (2) draw the sky LAST with depth-test enabled against the already-populated depth buffer so covered pixels are rejected, rather than as a full-screen pass that shades every pixel; (3) move the heavy scattering integral into the existing uSkyLUT and make the per-pixel path a cheap LUT interpolation. Target: the sky must cost under 1.5ms at 1080p."
+    },
+    {
+      "owner": "render-pipeline",
+      "severity": "blocker",
+      "lens": "integrator-profiling",
+      "shot": "all (measured, not visual)",
+      "issue": "The game runs at 19fps at 1920x1080 on an Apple M4 - roughly a third of the 60fps target. Measured instrumentation shows only 0.48ms per frame is spent in ALL subsystem update() calls combined (physics 0.19, env 0.09, traffic 0.08, terrain 0.06, camera 0.03, model 0.02, race 0.01), so ~49ms/frame is entirely GPU/render submission. renderer.info reports 555 draw calls, 2.35M triangles submitted, and 309 compiled shader programs. Because frame time is so bad, the PerfGovernor in core/Engine.ts has already silently dropped the pixel ratio to 0.62 - which is why every critic independently reported severe aliasing and staircase edges. The image quality problems and the perf problem are the same problem.",
+      "fix": "Own the frame budget. (1) 309 shader programs is pathological - it means materials are being created per-object or customProgramCacheKey is varying; find and collapse it, it costs compile hitches and state changes. (2) Audit the post chain cost: n8ao SSAO should run at half resolution with a denoise, bloom should be mipmap-based, and any effect not visibly contributing should be cut. (3) 2.35M submitted triangles vs ~820k in the scene means the shadow cascades are re-submitting the world 3-4x - coordinate with sky-lighting on cascade count and per-cascade culling. (4) Once the frame is under 16ms, the governor will restore full pixel ratio and the aliasing complaints resolve themselves. Do not paper over this by lowering the governor floor."
+    },
+    {
+      "owner": "camera",
+      "severity": "blocker",
+      "lens": "integrator-qa",
+      "shot": "02-cockpit-interior.png",
+      "issue": "The cockpit camera is positioned inside the bodywork - the frame is filled by the interior of a wheel arch and the back of a tyre, with a giant untextured steering wheel. The shot is unusable and wastes one of the ten judged frames.",
+      "fix": "The cockpit camera must attach to ctx.vehicleModel.cockpitAnchor (the driver eye point) in the car local frame and look forward along the car +Z. Verify the resulting world position is inside the cabin volume and forward of the B-pillar, not in an arch. Coordinate with car-model on where cockpitAnchor actually sits - if the anchor is wrong that is car-model bug, but the rig must also sanity-clamp the eye point."
+    }
+  ]
+}
