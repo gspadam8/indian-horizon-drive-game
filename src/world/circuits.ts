@@ -1,95 +1,17 @@
 /**
  * circuits.ts — the circuit SCHEMA, the authored LAYOUTS, and the selection.
  *
- * ── Why this file exists, and why the schema lives HERE rather than in
- *    RoadNetwork.ts ────────────────────────────────────────────────────────
+ * Four Indian road venues, each a layout built on the element schema below.
+ * Layouts are authored data: `integrateLayout` turns the element list into a
+ * plan-view polyline and `layoutClosure` solves the two `free` straights so the
+ * lap closes exactly. The schema is pure maths with no Three.js dependency and
+ * this module has zero imports (see the note on `VENUE_ROAD`).
  *
- * A NEW CIRCUIT IS A NEW ELEMENT LIST. It is authored data, not new machinery:
- * `integrateLayout` turns a list of highway-design elements into a plan-view
- * polyline and `layoutClosure` solves the two `free` straights so the lap
- * closes exactly. Both are pure maths with no Three.js dependency, so they are
- * the *schema*, and the schema belongs next to the data it describes.
- *
- * That claim has now survived being tested twice rather than once: there are
- * FOUR layouts here — two Ashcombe road courses and two Grand Prix circuits at
- * two other venues — and adding the second pair needed no change to
- * `integrateLayout`, `layoutClosure` or `RoadNetwork` beyond raising one width
- * ceiling. The design bench that the new pair was iterated on before any of it
- * was committed is `tools/circuitlab.mjs`; use it, not the browser.
- *
- * A circuit also declares the CONDITIONS it is raced in — time of day, cloud,
- * rain, and whether the venue is floodlit — which is what makes the night
- * circuit a night circuit rather than a claim in a blurb. See
- * `CircuitConditions`.
- *
- * Putting them here is also the structural fix for an import cycle. The main
- * menu must read the circuit list and the current selection BEFORE the world is
- * built, and RoadNetwork must read the selection while building it. If this
- * module imported a value back from RoadNetwork.ts the cycle would be real and
- * would bite at module-evaluation time. It does not: `RoadNetwork.ts` imports
- * from here and re-exports the schema unchanged so older tooling keeps working,
- * and nothing here imports anything at all.
- *
- * That last point is deliberate. This module has ZERO imports — not even
- * `../core/types` for `clamp`/`lerp`/`smoothstep`, which are three lines each
- * and are copied below. `core/types.ts` imports THREE; the offline props-LOD
- * harness (`tools/lodharness/run.mjs`) runs under plain Node with no dev
- * server, no GL, no `window` and no `localStorage`, and it constructs
- * `RoadNetwork` directly. Keeping this file dependency-free, and guarding every
- * storage access on `typeof window`, is what lets the same circuit lookup serve
- * the browser, the harness and the offline validator in `tools/probe71.mjs`.
- *
- * ── The nine limits a layout must respect ─────────────────────────────────
- *
- * All of these fail SILENTLY — they produce a plausible-looking road with a
- * several-hundred-metre kink at s=0, or an erased crest, rather than an error.
- * `validateCircuit()` at the bottom of this file checks the first five at
- * module load; the rest are measured by `circuitReport()` and `probe71`.
- *
- *  1. Σ angle must be exactly ±360, or the heading does not close and the
- *     periodic spline joins two mismatched tangents at s=0.
- *  2. EXACTLY TWO elements with `free && angle === undefined`. Fewer and
- *     `freeDir[1]` is undefined → det = 0 → no adjustment → the lap does not
- *     close. More and the third onwards are silently ignored.
- *  3. The two free straights must not be near-parallel. `layoutClosure` guards
- *     at |det| > 1e-3; the design floor here is 0.35.
- *  4. Both SOLVED free lengths must clear the `Math.max(80, …)` clamp, which
- *     otherwise absorbs a negative solve and the lap does not close. Design
- *     floor: 150 m.
- *  5. radius·|angle|·π/180 ≥ spiral. `turnCurvature` tests the ramp-in branch
- *     first, so a spiral longer than the arc means the ramp-out never runs and
- *     the element delivers the wrong total heading — which breaks limit 1
- *     without breaking the Σ angle arithmetic, i.e. invisibly.
- *  6. Crest amplitude ≤ 0.0032·(crestLen/2π)², or `limitVerticalCurvature`
- *     flattens it away. Anything under ~190 m of `crestLen` is erased.
- *  7. Minimum non-adjacent self-approach ≥ 120 m. `RoadPath.project` searches a
- *     3×3 box of 48 m cells and takes the globally nearest frame with no
- *     along-track continuity check, so two runs closer than that alias and
- *     progress, off-track detection and every AI query snap to the wrong
- *     branch.
- *  8. Recentred plan max(|x|,|z|) + the 26 m batter < 1690 m, because
- *     Terrain's far-field cross-fade uses the CHEBYSHEV radius, not hypot.
- *  9. ≥ 60 m of near-straight tarmac at s ∈ [−45, 0] with hw ≥ 3.0, for the
- *     start grid, the keep-clear volume and the pit wall.
- * 10. Chebyshev radius + the venue's widest ENVELOPE + the 26 m batter < 1690.
- *     Limit 8 restated for a circuit venue, which grades up to 55 m of flat
- *     run-off inside the batter and so spends 55 m of the same margin. Checked
- *     by `validateCircuit()` at module load.
- *
- * ── One property of the schema that is not obvious ────────────────────────
- *
- * THE SOLVED LENGTHS OF THE TWO `free` STRAIGHTS ARE INVARIANT TO THEIR OWN
- * AUTHORED `straight` VALUES. `layoutClosure` integrates with the nominals,
- * then solves the adjustment so `nominal + a` closes — so perturbing a nominal
- * by δ changes the residual by δ·dir and changes `a` by exactly −δ. The two
- * free straights' real lengths are determined ENTIRELY by the other elements.
- *
- * The Grand Prix layout's `Start/Finish Straight` is authored 1150 (= 1633 m
- * after SCALE) and ships at 2137 m. You cannot author a main-straight length;
- * you can only author WHERE THE START/FINISH LINE SITS INSIDE IT, by putting a
- * fixed straight immediately before the seam. That is what the Club layout's
- * `Approach` element is for, and it is why the Club grid sits on true straight
- * where the GP grid sits on T12's exit clothoid.
+ * The limits a layout must respect are checked by `validateCircuit()` at module
+ * load: heading closure (Σangle = ±360), exactly two free straights, conditioned
+ * closure solve, minimum solved straight length, spiral fits its arc, crest
+ * amplitude within the vertical-curvature ceiling, and the plan fitting inside
+ * the far-field wall.
  */
 
 // ───────────────────────────────────────────────── local maths
@@ -289,20 +211,7 @@ export function layoutClosure(circuit: Element[]): {
 
 // ───────────────────────────────────────────────── layout 1: Ashcombe GP
 
-/**
- * ASHCOMBE GRAND PRIX — the original circuit, unchanged.
- *
- * 19 elements, 12 turns, Σangle = +360 (ANTICLOCKWISE). 9.959 km in plan and
- * 10.037 km as built — the relief is what makes up the difference. Tightest
- * radius 65 m, 222 m of road relief, 2737 × 2778 m of playfield. Measured
- * character: 71 % of the lap at v-max, one heavy braking zone in ten
- * kilometres, only 5 % of the lap kerbed. A flat-out alpine grand-prix circuit
- * — the drama is elevation and commitment, not brakes.
- *
- * Its authored elevation is largely *overwritten*: the 16 % grade cap is
- * saturated across 41 % of the lap, so on this layout the terrain, not the
- * author, decides the profile.
- */
+/** Sion-Panvel Highway: a long climbing highway with broad sweepers and one heavy braking zone. */
 const CIRCUIT_GP: Element[] = [
   // ── WEST SIDE, running north: the blast. Gently downhill so the car is light
   //    and fast into the braking zone. Widest tarmac on the lap.
@@ -337,262 +246,7 @@ const CIRCUIT_GP: Element[] = [
 
 // ───────────────────────────────────────────────── layout 2: Ashcombe Club
 
-/**
- * ASHCOMBE CLUB — a second LAYOUT OF THE SAME VENUE.
- *
- * Both circuits sit on one heightfield, and Props bakes "ASHCOMBE CIRCUIT" into
- * the gantry banner and the trackside sign, so these are deliberately two
- * layouts of one venue — which is what real circuits do (Silverstone GP /
- * National), costs nothing, and means no one has to edit Props.ts.
- *
- * The Club layout is the deliberate INVERSE of the GP on every axis that
- * changes how you drive it: half the length, four times the corner rate
- * (`countCorners`: 11 in 4.77 km against 6 in 10.04 km), opposite rotation,
- * three times the braking density, one third the relief but three times the
- * local grade, four times the kerbing. Σangle = −360 (CLOCKWISE), which also
- * exercises the mirrored-handedness paths in Traffic's racing-line builder for
- * the first time — that code re-derives handedness empirically by summing
- * right × tangent over the whole circuit, so it is handled by construction, but
- * this is the first layout that actually tests it.
- *
- * The result that matters artistically: the GP saturates the 16 % grade cap
- * across 41 % of its lap, so the terrain overwrites the author. On the Club the
- * cap never binds, so the authored elevation is most of what you actually
- * drive.
- *
- * BE CAREFUL WHICH STATISTIC IS QUOTED FOR THAT, because the obvious one is a
- * coincidence. This block used to read "MEASURED max grade 10.0 %, exactly the
- * authored figure at T6 — so the authored elevation is what you actually
- * drive". Both halves are wrong: the built maximum is 9.99 % and T6's authored
- * grade is −19 m over 186 m = 10.2 %, so the two are near each other by luck,
- * and in any case a single extremum says nothing about whether the profile in
- * between is the author's. The honest statistic is the CORRELATION between the
- * authored profile and the built one over the whole lap: MEASURED r = +0.923
- * (R² 0.852) on the Club against r = −0.586 on the GP, where the solver has
- * inverted the author outright. That is the claim, and it is a claim about
- * 4.8 km of road rather than about one number agreeing with another number.
- * `tools/probe71.mjs` computes both every run, so neither figure can drift from
- * the road it describes.
- *
- * It is also a cheaper road to build: mean cut/fill 8.8 m against the GP's
- * 19.9 m, worst 18.3 m against 79.2 m.
- *
- * As built: 4.771 km, 12 turn ELEMENTS (11 corners a driver would count — see
- * `countCorners`), R_min 57 m, 49 m of relief, 1303 × 1576 m of playfield
- * (Chebyshev radius 788 m against a 1690 m wall), 1050 m of kerbing.
- *
- * ── THE VALLEY FLOOR IS THE IDENTITY, AND IT IS A DECISION, NOT AN OVERSIGHT
- *
- * This layout never leaves the valley. Its built elevation occupies a 49 m band
- * (roughly y = 4 to 53) in a world whose terrain runs about −20 to 262 m; the
- * GP's road spans 222 m of relief. Chebyshev radius 788 m against the GP's
- * 1389 m inside a 1690 m far-field wall, so the Club occupies about 15 % of the
- * plan area (1303 × 1576 m against 2737 × 2778 m). The visible
- * cost is real and was measured: driven frames at s = 2385, 2464 and 3145 show
- * distant low mountains and cut slopes and nothing else — never a ridge, never
- * a view down onto another part of the lap.
- *
- * WHAT IS NOT A COST, THOUGH, IS TRACKSIDE CONTENT, and this was very nearly
- * recorded the other way round. The raw figure — 1187 prop instances per km
- * against the GP's 1622, i.e. 27 % fewer — reads as a second circuit shipping
- * visibly cheaper than the first. It is not. `tools/probe71.mjs` now diffs the
- * built scene by mesh name across every layout, and the result is that NOTHING
- * declines to place: every named structure exists on both. The whole gap is
- * safety furniture —
- *
- *     guardrail + delineators + guide posts    GP 1444/km    Club  793/km
- *     everything else                          GP  177/km    Club  394/km
- *
- * — so once the barriers are set aside the Club carries 2.2× the GP's trackside
- * content per kilometre, and the barrier count is not an art decision at all:
- * guardrail follows the drop, and this layout's mean cut/fill is 8.8 m against
- * the GP's 19.9 m. There is less to fall off, so there is less to fall off it
- * into. (One structure genuinely is absent by construction: a road that hugs
- * the floor never builds a 40 m span whose mean embankment clears
- * `buildValleyBridge`'s 2.2 m threshold. That is inferred from the gate, not
- * measured — the bridge shares a material batch and has no name of its own in
- * the diff.)
- *
- * That is accepted deliberately, and here is what it buys, because the trade is
- * not one-sided: staying on the floor is precisely WHY 85 % of this layout's
- * built profile is authored rather than inherited (r = +0.920 above), why its
- * mean cut/fill is 8.8 m against 19.9 m, and why the grade cap never binds. Put
- * the same 4.8 km up a flank and the solver takes the profile back — that is
- * exactly what happened to the GP, whose authored elevation the terrain
- * inverts. A designed circuit and a scenic one are, on this heightfield, close
- * to mutually exclusive at this length.
- *
- * So: the Grand Prix is the layout you drive for the view, and the Club is the
- * layout you drive for the road. If a future edit wants vistas here, the thing
- * to change is the LENGTH — a longer Club could afford to climb — not the
- * elevation band of this one.
- *
- * Element-by-element intent (real metres are after SCALE = 1.42; vmax is the
- * quasi-static √(1.35 g R) limit):
- *
- *   Pit Straight  448 m  free — SOLVED, not authored (see the header). With
- *                 `Approach` it makes 647 m of continuous straight and the
- *                 start/finish line sits 199 m into it. A quarter of the GP's
- *                 main straight: the speedo peaks but never plateaus.
- *   T1 Cutting    361 m  R170  171 km/h — the first hard stop, 275→171. A long
- *                 48 m spiral so the entry is progressive, not a wall.
- *   T2 Snap        96 m  R107  135 km/h — an immediate counter-flick out of T1:
- *                 a direction change while still shedding speed, which is the
- *                 one thing the GP layout never asks for.
- *   T3 Millpond   162 m  R57    99 km/h — 135° hairpin, the tightest radius on
- *                 either circuit, kerbed both sides, full 7° bank. Authored WIDE
- *                 (3.80) despite that, because it is the lap's best overtaking
- *                 spot — see "the passing places" below.
- *   T4 Weir       427 m  R327  237 km/h — long opening left, uphill; full
- *                 throttle from 99 km/h all the way through.
- *   T5 Crown      328 m  R270  215 km/h — fast left, authored with a 2.0 m
- *                 raised cosine across 190 m. READ THE NEXT PARAGRAPH BEFORE
- *                 COPYING THIS ELEMENT: the crest it authors is not the crest
- *                 you drive.
- *   T6 The Plunge 186 m  R74   113 km/h — THE SIGNATURE. 120° right, and −19 m
- *                 in 186 m = −10.2 % grade, three times the GP's steepest
- *                 authored grade. You brake over a crest into a corner whose
- *                 exit you cannot see, downhill.
- *   T7 Sluice     360 m  R483  288 km/h — the one flat-out corner, so the Kiln
- *                 Straight is entered carrying speed.
- *   Kiln Straight 386 m  free — SOLVED. Climbs +20 m out of the low point; the
- *                 only long uphill on the lap.
- *   T8/T9 Quarry  219 + 111 m  R142 then R111, 156 → 138 km/h — a double apex
- *                 that TIGHTENS: same direction, no straight between, entered
- *                 blind over the crest of the climb. Gets later the harder you
- *                 push. Compare T11/T12, which is the opening version.
- *   T10 Gate      187 m  R99   131 km/h — 85° LEFT, the lap's only big
- *                 counter-rotation. Full bank, kerbs both sides.
- *   T11 Parade    163 m  R156  164 km/h — the entry to the lap's second double
- *                 apex, and the tighter of its two…
- *   T12 Mill House 248 m R178  175 km/h — …which OPENS into this one, so you
- *                 unwind and get on the power. The corner that sets your top
- *                 speed, and now the corner that lets you use it.
- *   Approach      199 m  FIXED, and this is the point of it: it is what puts
- *                 the grid, gantry, pit wall and grandstand on true straight.
- *                 s = 0 is the seam between `Approach` and `Pit Straight`, the
- *                 grid occupies s ∈ [−45, 0], and a 199 m element holds its
- *                 authored `hw` through RoadNetwork's ±26 m double box blur.
- *
- * ── WHERE THE BLIND CREST ACTUALLY IS, AND WHY THIS BLOCK USED TO LIE ABOUT IT
- *
- * The paragraph that used to sit on T5 Crown read: "2.0 m across 190 m: 68 % of
- * the MAX_VCURV ceiling, i.e. the blindest crest the elevation solver permits.
- * If a future edit ever needs this blinder, LENGTHEN crestLen — raising `crest`
- * against a fixed crestLen just gets flattened away, silently." Every clause
- * after the arithmetic is false, and this is the block a future author of a
- * third circuit will read as the spec, so:
- *
- *  1. 68 % is right and the conclusion from it is not. A raised cosine of
- *     amplitude a over length L peaks at |y''| = (a/2)(2π/L)², so 2.0 m over
- *     190 m gives 1.09e-3 against MAX_VCURV = 1.6e-3 — 68 % OF the ceiling.
- *     `validateCircuit`'s own limit-6 check, forty lines below, computes the
- *     ceiling at that length as 2·0.0016·(190/2π)² = 2.93 m. So 2.0 m is not
- *     the blindest the solver permits; 2.9 m is, and it would pass.
- *  2. The advice is backwards. To make a crest BLINDER you raise `crest` toward
- *     that 2.93 m ceiling, or you SHORTEN `crestLen` — curvature goes as 1/L²
- *     — which is exactly what `Element.crestLen` says two hundred lines up
- *     ("Shorter = blinder"). LENGTHENING crestLen makes it gentler. (The two
- *     levers move together: the ceiling also falls as L², and at L = 157 m an
- *     amplitude of 2.0 m IS the ceiling.)
- *  3. NEITHER LEVER WOULD HELP HERE, which is the part that matters. T5 Crown
- *     runs s = 2049…2377 and produces no crest at all on the built centreline:
- *     the road climbs across the whole of it, still climbing at +2.8 % and
- *     +1.9 % through the last eighty metres, and does not start falling until
- *     s ≈ 2360 — which is T6's own entry, not T5's midpoint. The road FLATTENS
- *     across the authored crest; it never falls. The 2.0 m bump survives only
- *     as a curvature signature superimposed on a terrain climb steeper than its
- *     own descending flank. Raising the amplitude to the 2.93 m ceiling adds
- *     0.9 m against a climb that gains roughly nine metres over the same
- *     ground; the base grade is what would have to come down, and that grade is
- *     the TERRAIN's, not the author's.
- *  4. The restriction that actually blinds T6 is at T6's own entry, where the
- *     terrain puts a hilltop. Crest sight distance (AASHTO geometry, eye
- *     1.08 m, object 0.60 m, measured on the built centreline) collapses
- *     through the approach — 140 m at s = 2239, then 120, 100, 80, 68, and a
- *     minimum of 64 m at s = 2327 — and snaps back to the 400 m measurement
- *     cap at s = 2379 once you are over the top and pointing down the plunge.
- *     That is a textbook blind crest and it is entirely a property of Terrain's
- *     noise seed. It is real, it is what makes the corner work, and until
- *     `tools/probe71.mjs` grew a sight-distance gate (SIGHT_SIGNATURES) nothing
- *     asserted it — so a terrain edit could have deleted this circuit's
- *     headline feature with all 32 of the probe's other checks still green.
- *     The gate now requires 55–120 m somewhere in that window, and prints the
- *     whole profile above so a failure says which metre moved.
- *
- * The authored crest is kept because it is what bends the alignment's curvature
- * through T5 and it costs nothing, but the element list does not get the credit
- * for the blind crest, and any future layout that needs one must ASSERT it off
- * the built road rather than author it and assume.
- *
- * ── THE PASSING PLACES ARE THE WIDE POINTS, NOT THE NARROW ONES
- *
- * `hw` is a target the road only approximately reaches: `integrateLayout` ramps
- * the width LINEARLY across each element from the previous element's figure to
- * this one's, and `RoadPath` then runs a ±26 m double box blur over the result
- * and clamps it to [3.15, 4.30]. So an element's authored figure is neither its
- * minimum nor its mid-corner value, and the built minimum usually lands at the
- * SEAM with the next element rather than at the apex.
- *
- * Measured on the built road, the three corners that terminate this layout's
- * braking zones — i.e. its three overtaking spots — were also its narrowest
- * points, and T3 Millpond was the worst of them at 3.44 m half-width: a 6.9 m
- * carriageway, and since two cars are about 2.0 m wide, roughly 1.4 m of margin
- * per car at the best passing place on the lap (234 → 99 km/h at the end of a
- * 312 m straight). Side-by-side racing is the entire argument for this layout
- * existing, so that was the wrong corner to make the tightest thing on the
- * circuit.
- *
- * T3 Millpond is therefore authored at 3.80 rather than 3.35, which measures
- * 3.75 m minimum / 3.78 m mean as built. It is still the tightest RADIUS on
- * either circuit and still the slowest point on the lap; it is no longer also
- * the narrowest. That title moves to T6 The Plunge (3.37 m built), which is
- * correct: nobody overtakes into a blind downhill 120° right, and a narrow road
- * is exactly what should make you commit there.
- *
- * The other two measure 3.83 m (T1 Cutting) and 3.58 m (T8 Quarry In) minimum.
- * T8's minimum is DELIBERATE and is not a passing place: it falls at the seam
- * into T9 Quarry Out, i.e. at the second apex of the Quarry double, where the
- * corner is meant to be tightening and closing down. You arrive at T8 off the
- * Kiln Straight on 3.95 m and its mean through the braking zone is 3.75 m.
- *
- * `tools/probe71.mjs` prints the built half-width of every corner in order, so
- * all of this stays checkable rather than remembered — and note that authored
- * `hw` and built `hw` are different quantities, so the check has to be run
- * rather than reasoned about.
- *
- * ── AND THE RUN HOME NO LONGER REPEATS ITSELF
- *
- * `T8 Quarry In` → `T9 Quarry Out` and `T11 Parade` → `T12 Mill House` were
- * structurally the same corner twice, 520 m apart on a 4.77 km lap: a
- * same-direction right-hand double apex, tightening, with no straight between
- * the two elements. The comment block sold them as different intents and the
- * geometry was one idea used twice.
- *
- * T11/T12 is now the OPENING version — R110 then R125, so 164 → 175 km/h,
- * against the Quarry's R142 → R111 and 156 → 138 km/h. You are still committing
- * to a double apex, but you get on the power through the second one instead of
- * having to give it back, which also makes T12 do what its own line claims and
- * set the top speed onto the pit straight.
- *
- * That change is almost free geometrically, which is why these radii and not
- * some others: measured against the real module, plan lap length moves from
- * 4.766 km to 4.767 km, |det| is unchanged at 0.819, the minimum self-approach
- * stays at 141 m, and the Chebyshev radius goes 784 → 788 m against a 1690 m
- * wall. The closure solver absorbs the difference by moving Pit Straight from
- * 475 m to 448 m and Kiln Straight from 373 m to 386 m — both far above the
- * 150 m design floor.
- *
- * ONE THING WAS LOOKED AT AND DELIBERATELY NOT CHANGED: of the last seven
- * corners only T10 Gate turns left, against the first five corners' proper
- * alternation (−105, +35, −135, +65, +60). Fixing that means flipping a
- * corner's sign, and Σangle is an EQUALITY constraint (limit 1), so a 45° right
- * becoming a 45° left has to be paid for with 90° of compensation somewhere
- * else — which re-plans the whole final third and moves every station on the
- * lap. The directional flatness of the run home is a real observation and it is
- * the next thing to fix if this layout is revisited; it is not something to
- * change in a review pass with a measured performance baseline attached to it.
- */
+/** Pune Expressway Ghat: a shorter, technical mountain section with hairpins, a blind crest and a downhill plunge. */
 const CIRCUIT_CLUB: Element[] = [
   // ── the start complex: 199 m of Approach before the line, 475 m after it.
   { name: 'Pit Straight', straight: 430, hw: 4.25, rise: -6, free: true },
@@ -627,165 +281,7 @@ const CIRCUIT_CLUB: Element[] = [
 
 // ───────────────────────────────────────────────── layout 3: Thornbury
 
-/**
- * THORNBURY NIGHT CIRCUIT — the floodlit one.
- *
- * 5.06 km as built, 15 corners, ANTICLOCKWISE (Σangle = +360), and the only
- * layout in the game whose every `rise` is 0 — which does NOT make it a flat
- * circuit; see the elevation note below, because that claim was wrong once.
- *
- * ── IT IS NOT A HARBOUR STREET CIRCUIT, AND IT WAS ONE FOR AN AFTERNOON ───
- *
- * The layout was drafted as Marina Bay: a bay, a quayside, Chandlery, Custom
- * House, Bond Street, a harbour wall on the outside of Turn 1. Then the first
- * night frame came back (`tools/probe90.mjs`, `shots/probe90/`) and every
- * object in it was a post-and-rail fence, a hawthorn hedge, a telegraph pole
- * and a dry-stone wall — because `Props` dresses ONE procedural world, an
- * alpine valley with farmland in it, and there is no city in this game to put a
- * street circuit in. Naming a corner "Quayside" does not build a quay; it just
- * commits the file to a claim the renderer visibly contradicts twenty times a
- * frame.
- *
- * So the venue moved inland and the geometry did not. That is a real category
- * rather than a retreat: Bahrain and Losail are permanent circuits, in open
- * country, run under lights, and built out of the same 90° stop-and-turns and
- * short connecting straights this layout is made of. What survives from the
- * street-circuit draft is everything that decides how it DRIVES — the corner
- * rate, the two long straights, the wall-to-wall feel of the middle sector —
- * and what changed is eleven strings.
- *
- * The one thing to take from this if you author a fifth: LOOK AT A FRAME
- * BEFORE YOU NAME ANYTHING. The element list is the only part of a circuit that
- * is free to be whatever you like.
- *
- * ── WHAT MAKES IT READ AS FORMULA 1 RATHER THAN AS A ROAD COURSE ──────────
- *
- * The defining F1 rhythm is a long full-throttle run ending in a HEAVY braking
- * zone — a stop-and-turn, not a fast sweeper. Measured on the quasi-static
- * comparator in `tools/circuitlab.mjs` (the same solver probe71 uses, so these
- * are comparable with the two older circuits):
- *
- *     Grandstand Straight 1035 m → T1 Gatehouse     275 → 106 km/h over 255 m
- *     Viaduct Straight    1019 m → T15 Kingsgate     275 → 116 km/h over 271 m
- *     Beacon Straight        →   → T4 Old Quarry     252 → 106 km/h over 231 m
- *
- * Three braking events over 120 km/h in 5.06 km, against ONE in the Grand
- * Prix's 10.04 km. Fourteen events in total, one every 360 m. That is the
- * difference between an F1 circuit and an alpine road, stated as a measurement
- * rather than as an adjective.
- *
- * The rest of the required vocabulary, and where each of it lives:
- *
- *   chicane        T9 Toll House / T10 Weighbridge — ±50° at R 51 m, no
- *                  straight between them, 94 km/h. There is a second, softer
- *                  one at T5/T6 Cooperage (±45° at R 74 m).
- *   slow hairpin   T14 Rampart, 150° at R 65 m, 106 km/h, and it is the LAST
- *                  corner before the second long straight — so the exit is the
- *                  whole lap. See the note on hairpin radius below.
- *   flat sequence  T2 Larchwood / T3 Beacon, ±45° at R 298 / 277 m, 238 and
- *                  229 km/h against a 275 km/h v-max: taken flat, entered
- *                  while still braking from T1, and the reward for committing
- *                  is the run down Beacon Straight.
- *   technical      T4…T13, nine corners in 1.1 km. The car is never straight
- *                  for more than 100 m and never above 4th.
- *   signature      T1 GATEHOUSE. 85° left at R 65 m at the end of the longest
- *                  straight on the circuit, arrived at over 270 km/h and taken
- *                  at 106 — the biggest single speed drop on any of the four
- *                  layouts, and the corner every lap here is measured by.
- *   width          5.10 m half-width (a 10.2 m carriageway — the widest this
- *                  world allows, and it was raised from 4.30 for these two
- *                  layouts) down both straights, 4.50 at the tightest point of
- *                  the middle sector, against the Club's authored 3.35. F1
- *                  circuits are wide, and the tarmac is the only place that can
- *                  say so.
- *
- * ── WHY THE HAIRPINS ARE R 65 m AND NOT R 45 m ───────────────────────────
- *
- * Because limit 7 decides it, not taste. The two legs of a turn of angle A and
- * radius R come closest at the tangent points, where they are 2·R·sin(A/2)
- * apart, so a 120°–180° hairpin needs R ≥ 60/sin(A/2) ≈ 61 m to clear the
- * 120 m self-approach floor. Below that `RoadPath.project` aliases across the
- * corner and progress, the AI line and off-track detection all snap to the
- * wrong branch. A 45 m Monaco hairpin is not a thing this engine can build,
- * and the honest ceiling on hairpin slowness here is about 101 km/h.
- *
- * ── THE ROTATION, WHICH IS THE ONE STRUCTURAL TRICK IN THIS LAYOUT ───────
- *
- * The solver decides both free lengths and you cannot ask it for a particular
- * one (see the header). On a plan wider than it is tall the cross-connector
- * comes out longer than whatever you intended as the main straight — this
- * layout drafted at 820 m for the front straight and 1235 m for the connector.
- *
- * What you CAN choose is which element is index 0, because Σangle, the free
- * count, |det| and both solved lengths are all invariant under rotating the
- * list; only the position of s = 0 moves. So the list is authored already
- * rotated, with the longer straight first. The grid, the gantry, the pit wall
- * and every beauty shot therefore sit on the longest straight on the circuit
- * rather than on the second one, and `Approach` (199 m, fixed) is what keeps
- * limit 9 satisfied at the new seam.
- *
- * ── "FLAT" IS AN AUTHORING DECISION AND THE ROAD IS NOT FLAT ─────────────
- *
- * Every `rise` is 0, which is the one thing no other layout here does. Read
- * what that means carefully, because the obvious reading is wrong and this
- * block said the wrong thing until it was measured.
- *
- * `designCircuit` builds the profile as the LOW-PASSED TERRAIN plus the
- * authored one. Authoring zero therefore says "the author asks for nothing and
- * the ground decides", not "the road is level". MEASURED on the built road:
- * 74 m of relief and a maximum grade of 15.8 % against the solver's 16.0 % cap.
- * This is not a flat circuit. It is a circuit with no authored elevation, laid
- * over an alpine valley, and the valley won — which is exactly what happened to
- * the Grand Prix layout too, whose authored profile the same solver inverts
- * (r = −0.586).
- *
- * NOTE ALSO THAT THE CORRELATION STATISTIC IS UNDEFINED HERE, and probe71
- * prints it as NaN every run. Pearson r needs variance in both series; a
- * constant authored profile has none. That is not a bug in the probe — it is
- * the correct answer to "how much of the author's shape survived" when the
- * author supplied no shape. Do not "fix" it to 0; 0 would mean the solver
- * ignored something, and there was nothing to ignore.
- *
- * WHAT THE AUTHORING DOES BUY, and it is the number that matters: MEAN cut/fill
- * of 5.4 m, the lowest of the four layouts (Club 8.8, Marchbank 11.1, GP 19.9).
- * A road that asks the terrain for nothing sits on the terrain. The worst case
- * is 47 m at a single crossing, and that spike is the entire earthworks budget
- * of this circuit; everywhere else it is on the ground.
- *
- * It matters beyond the fiction: the floodlight rigs in `Props.ts` aim from a
- * fixed 21 m mast at the carriageway beside them, and a road that pitches away
- * from a mast throws the pool long. 15.8 % is steep enough to do that in one
- * place; if the lit band ever reads as uneven, this is where to look first.
- *
- * ── THE LIGHTS, WHICH ARE THE POINT OF THIS CIRCUIT ──────────────────────
- *
- * `conditions.floodlit` is the only thing this file says about them, and it is
- * enough: `Props.buildFloodlights` reads it and builds 104 masts, and
- * `Environment` reads it and shades from them. Neither knows this circuit's
- * name.
- *
- * The reason it is stated here rather than left to a screenshot is that a dark
- * road and an unlit road are the same picture. MEASURED by `tools/probe90.mjs`,
- * which takes the same frame twice with only the flood term changed, and
- * confirms the reading returns (A-B-A within 0.05 of 255):
- *
- *     canvas luminance          lit      unlit
- *     carriageway ahead        94.7       2.2      × 43
- *     verge / barriers         75.9       2.9
- *     road ~300 m out         143.8      31.5      + 112
- *
- * The third row is the one that decides the architecture. A per-frame selection
- * of the K nearest masts as real lights would leave the far end of the straight
- * dark, because selection is per frame and shading is per fragment. It is a
- * baked map precisely so that the road a driver is looking AT is as correctly
- * lit as the road under the wheels.
- *
- * The A-B-A guard on that measurement returns to within 3.4 of 255 rather than
- * the 0.05 it managed on a quieter run — the exposure solve has a ~1.5 s time
- * constant and is still easing after the off/on cycle. Against a delta of 92
- * that is immaterial, but the probe flags it and this note does too rather than
- * quoting the clean run and hoping.
- */
+/** Dwarka Expressway: long straights and a flyover-style run of corners, raced under floodlights. */
 const CIRCUIT_THORNBURY: Element[] = [
   // ── the front straight: the longest in the game outside the GP, and it ends
   //    in a 90° stop rather than a sweeper. This is the whole rhythm.
@@ -826,98 +322,7 @@ const CIRCUIT_THORNBURY: Element[] = [
 
 // ───────────────────────────────────────────────── layout 4: Marchbank
 
-/**
- * MARCHBANK AUTODROME — a purpose-built modern Grand Prix circuit.
- *
- * 6.54 km, 17 corners, CLOCKWISE (Σangle = −360), 62 m of authored relief.
- * The fastest lap of the four (1:49.3 quasi-static, mean 215 km/h) and the
- * second longest.
- *
- * ── THE MACRO SHAPE IS A CONSTRUCTION, NOT AN ARITHMETIC ACCIDENT ────────
- *
- * A rectangle: north is the pit straight (FREE), west is a connector (FREE),
- * south carries the Scythe, the esses and the back straight, east carries the
- * boulevard and the chicane. Each of the four corners of the rectangle spends
- * exactly −90° and EVERY other turn is part of a balanced pair, so Σangle =
- * −360 falls out of the shape rather than being reconciled at the end. That
- * matters for anyone editing it: a corner here can be retuned freely as long
- * as its partner moves with it, and only the four −90° budgets are structural.
- *
- * It also decides the straights. The back straight runs anti-parallel to the
- * pit straight, so its authored length is what BUYS the pit straight's solved
- * length — 480 authored (682 m) here, and the pit straight comes out at
- * 1160 m. There is no other lever; see the header on free-straight invariance.
- *
- * ── THE F1 VOCABULARY, MEASURED ──────────────────────────────────────────
- *
- *     Back Straight → T12 Anvil       275 →  99 km/h over 358 m   (−169)
- *     Boulevard     → T14 Chicane In  264 →  99 km/h over 197 m   (−166)
- *     Pit Straight  → T1 Falconer     275 → 123 km/h over 262 m   (−152)
- *
- * Twelve braking events in 6.54 km, three of them over 120 km/h, and the
- * longest full-throttle run is 1213 m. Against the Ashcombe GP — the other
- * long circuit — that is 2.60 corners/km against 0.60 and one braking event
- * per 540 m against one per 1.66 km.
- *
- *   chicane        T14 / T15, ±48° at R 57 m, no straight between, 99 km/h.
- *                  Placed at the end of the boulevard so it is a braking
- *                  chicane, not a decorative one.
- *   slow hairpin   T12 Anvil, 165° right at R 65 m, 99 km/h, at the end of the
- *                  back straight. The heaviest stop on the circuit.
- *   flat sequence  T8…T11, four alternating elements at R 341–398 m taken at
- *                  242–261 km/h against a 275 km/h v-max, downhill. Net zero
- *                  angle: it goes nowhere, it just has to be committed to.
- *   technical      T1…T3 and T12…T17 — the two ends of the rectangle.
- *   signature      THE SCYTHE. See below.
- *
- * ── THE SCYTHE: FOUR APEXES AT FALLING RADIUS ────────────────────────────
- *
- * T4…T7 are a 90° right authored as four elements whose radius falls
- * 426 → 312 → 213 → 135 m. Quasi-static entry speed 270 km/h, exit 152 km/h,
- * and every apex is slower than the one before. It spans 582 m — 9 % of the lap
- * — and it is what this layout is for.
- *
- * THIS BLOCK USED TO CALL IT "ONE CORNER, FOUR APEXES, WITH NO STRAIGHT
- * ANYWHERE IN IT" AND CLAIM THAT `countCorners` WOULD MERGE IT. Both halves are
- * wrong, and `tools/circuitlab.mjs --corners` — which lists the merged runs
- * instead of counting them — is what showed it:
- *
- *     4   s=2332   104 m   right   R min 426 m   T4 Scythe I
- *     5   s=2516   110 m   right   R min 312 m   T5 Scythe II
- *     6   s=2673    87 m   right   R min 213 m   T6 Scythe III
- *     7   s=2793    58 m   right   R min 135 m   T7 Scythe IV
- *
- * Four runs, not one, with 60–80 m between each pair where the curvature is
- * below the 1/450 threshold. The cause is structural and applies to ANY two
- * adjacent turn elements in this schema: `turnCurvature` ramps every element
- * OUT to zero at its own end and the next one back IN from zero, so there is
- * always a release between them. At 250 km/h each of those gaps is a bit over a
- * second of near-straight.
- *
- * That is a fine corner — it is Istanbul Turn 8's shape, four apexes you commit
- * to in sequence with a breath between each — but it is four corners on the
- * stat strip, and the honest way to describe it is as four apexes rather than
- * as one corner the counter happens to fold up. Splitting a corner across
- * several elements to shape its radius profile DOES cost corners in the menu;
- * see the note on `countCorners` below, which had the same error.
- *
- * A 1.8 m raised cosine over 160 m is authored across T5 Scythe II, at 82 % of
- * the vertical-curvature ceiling for that length. THAT IS NOT A CLAIM THAT THE
- * CORNER IS BLIND: the Club circuit's identical trick produces no crest at all
- * on the built centreline, because a gentle raised cosine loses to whatever the
- * terrain is doing underneath it. Whether anything is actually blind here is a
- * measurement on the built road, and `tools/probe71.mjs` takes it every run —
- * see SIGHT_SIGNATURES there for what was found.
- *
- * ── ELEVATION ────────────────────────────────────────────────────────────
- *
- * 62 m of authored climb and fall, Σrise = 0 as it must be: downhill into T1
- * so the braking zone is harder than it looks, climbing 24 m up the west
- * connector and over the Scythe, then falling 36 m through the esses and the
- * back straight into the Anvil — the heaviest braking on the circuit is also
- * the only one taken downhill. Whether the solver keeps that shape is again a
- * measurement, not an assertion (probe71 prints the correlation).
- */
+/** Atal Setu Interchange: a rectangular interchange with a hairpin, esses and a chicane. */
 const CIRCUIT_MARCHBANK: Element[] = [
   { name: 'Pit Straight', straight: 800, hw: 5.10, rise: -8, free: true },
   // corner 1 (−90): the heavy stop, then a double that unwinds
@@ -953,90 +358,7 @@ const CIRCUIT_MARCHBANK: Element[] = [
   { name: 'Approach', straight: 150, hw: 5.10, rise: 0 },
 ];
 
-// ───────────────────────────────────────────────── layout 5: Monte Carlo
 
-/**
- * MONTE CARLO GRAND PRIX — the harbour street circuit, attempted properly.
- *
- * Thornbury's header records the first attempt at this venue and why it
- * retreated inland: naming a corner "Quayside" does not build a quay. This
- * layout ships together with the venue layer that DOES build the quay — the
- * street VenueProfile (`VENUE_STREET`), the harbour landform and sea in
- * Terrain, the facade/tunnel/armco dressing in Props, the palm avenue in
- * Scatter and the Mediterranean light in Environment — so this time the names
- * and the frame agree. The lesson "look at a frame before you name anything"
- * was followed: the names below were committed only after the venue layer
- * existed to earn them.
- *
- * Designed on `tools/circuitlab.mjs` (all ten limits PASS; the iteration
- * history is in the tool's own docstring pattern). MEASURED on the bench:
- * 4.16 km plan, 17 corners at 4.08 per km — the densest corner rate in the
- * game, against the Club's 2.31 — 12 braking events (one per 350 m of lap,
- * also the game's highest), slowest corner 101 km/h, longest full-throttle
- * run just 296 m. That profile — everything happening all the time and
- * nowhere to rest — is what a street circuit IS, stated as measurements.
- *
- * The Monaco vocabulary, and where the engine's limits bent it:
- *
- *   the hairpin    T5 Grand Hotel, 160° left at R 45 (63.9 m real). Limit 7
- *                  forbids the real 15 m Loews radius — the legs must stay
- *                  120 m apart, giving R_real ≥ 60/sin(80°) = 61 m. 126 m
- *                  between the legs as authored. ~101 km/h, the engine's
- *                  honest floor on hairpin slowness.
- *   the climb      T1 Sainte Devote → Beau Rivage → Massenet → Casino:
- *                  +28 m of authored relief, cresting at the Casino plateau
- *                  and falling −28 m through Mirabeau and the hairpin to the
- *                  sea-level harbour, exactly Monaco's up-over-down bones.
- *   the tunnel     one long R 200 right sweeper (Props builds the bore over
- *                  the stations of the element NAMED 'Tunnel' — the name is
- *                  load-bearing, see RoadNetwork.coveredRanges).
- *   the chicane    T8/T9, ±50° at R 42 with nothing between, at the end of
- *                  the tunnel blast — 253 → 101 km/h over 190 m, the lap's
- *                  overtaking event, exactly where Monaco puts its one.
- *   the pool       T11–T14, the swimming-pool complex: fast ±40 in, slow
- *                  ∓45 out, on the harbour front between quay and water.
- *   the last two   T15 Rascasse (120° right at R 50 — legs 123 m, over the
- *                  floor by 3) and T16 Antony Noghes onto the pit straight.
- *
- * CLOCKWISE (Σangle = −360), like the place it honours. Free straights: the
- * pit straight (solved ~670 m with `Approach`) and the Quai des Etats-Unis
- * (solved ~320 m real), 110° apart, |det| = 0.94.
- */
-const CIRCUIT_MONTE_CARLO: Element[] = [
-  // ── the pit straight. Grid on the longest straight (candidates rule #4).
-  { name: 'Start/Finish (Albert I)', straight: 420, hw: 4.70, rise: 0, free: true },
-  { name: 'T1 Sainte Devote', radius: 60, angle: -80, spiral: 24, hw: 4.30, rise: 4 },
-  // ── the climb: FIXED, because the lap has no displacement to give a free
-  //    straight in this direction (candidates rule #2).
-  { name: 'Beau Rivage', straight: 200, hw: 4.30, rise: 10 },
-  { name: 'T2 Massenet', radius: 95, angle: 60, spiral: 34, hw: 4.20, rise: 12 },
-  { name: 'Casino Plateau', straight: 140, hw: 4.15, rise: 2 },
-  { name: 'T3 Casino', radius: 62, angle: -90, spiral: 24, hw: 4.10, rise: 0 },
-  { name: 'Casino Descent', straight: 90, hw: 4.05, rise: -6 },
-  { name: 'T4 Mirabeau', radius: 52, angle: -95, spiral: 20, hw: 4.00, rise: -8 },
-  { name: 'Hairpin Approach', straight: 55, hw: 3.95, rise: -2 },
-  { name: 'T5 Grand Hotel Hairpin', radius: 45, angle: 160, spiral: 16, hw: 3.90, rise: -6 },
-  { name: 'T6 Mirabeau Bas', radius: 60, angle: -50, spiral: 20, hw: 3.95, rise: -4 },
-  { name: 'T7 Portier', radius: 58, angle: -85, spiral: 20, hw: 4.00, rise: -2 },
-  // ── the tunnel, then the blast to the chicane — the lap's overtaking spot.
-  { name: 'Tunnel', radius: 200, angle: -70, spiral: 60, hw: 4.50, rise: -2 },
-  { name: 'Tunnel Exit', straight: 100, hw: 4.60, rise: -2 },
-  { name: 'T8 Nouvelle Chicane', radius: 42, angle: 50, spiral: 14, hw: 4.30, rise: 0 },
-  { name: 'T9 Chicane Out', radius: 42, angle: -50, spiral: 14, hw: 4.30, rise: 0 },
-  // ── the harbour front: free straight #2, 110° off the pit straight.
-  { name: 'Quai des Etats-Unis', straight: 350, hw: 4.50, rise: 0, free: true },
-  { name: 'T10 Tabac', radius: 70, angle: 30, spiral: 24, hw: 4.20, rise: 0 },
-  // ── the swimming pool: fast left-right in, slow right-left out.
-  { name: 'T11 Piscine In', radius: 70, angle: 40, spiral: 20, hw: 4.15, rise: 0 },
-  { name: 'T12 Piscine In Two', radius: 70, angle: -40, spiral: 20, hw: 4.10, rise: 0 },
-  { name: 'Piscine Front', straight: 50, hw: 4.10, rise: 0 },
-  { name: 'T13 Piscine Out', radius: 50, angle: -45, spiral: 16, hw: 4.05, rise: 0 },
-  { name: 'T14 Piscine Out Two', radius: 50, angle: 45, spiral: 16, hw: 4.05, rise: 0 },
-  // ── the last two rights onto the pit straight.
-  { name: 'T15 Rascasse', radius: 50, angle: -120, spiral: 16, hw: 4.00, rise: 0 },
-  { name: 'T16 Antony Noghes', radius: 100, angle: -20, spiral: 28, hw: 4.50, rise: 2 },
-  { name: 'Approach', straight: 120, hw: 4.70, rise: 2 },
-];
 
 // ───────────────────────────────────────────────── the catalogue
 
@@ -1497,119 +819,69 @@ export const RACE_TARGET_SECONDS = 420;
  */
 export const CIRCUITS: readonly CircuitInfo[] = [
   {
-    id: 'ashcombe-gp',
-    name: 'Ashcombe Grand Prix',
-    venue: 'Ashcombe',
-    layout: 'Grand Prix',
+    id: 'sion-panvel-highway',
+    name: 'Sion-Panvel Highway',
+    venue: 'Sion-Panvel',
+    layout: 'Hill Highway',
     blurb: 'Ten kilometres of mountain sweepers, flat out.',
     lengthKm: 10.04,
     corners: countCorners(CIRCUIT_GP),
     laps: 3,
     difficulty: 2,
-    conditions: LEGACY_CONDITIONS,
+    // Sunny day, late morning.
+    conditions: { timeOfDay: 12.5, cloudCover: 0.05, rain: 0, floodlit: false },
     venueProfile: VENUE_ROAD,
   },
   {
-    id: 'ashcombe-club',
-    name: 'Ashcombe Club',
-    venue: 'Ashcombe',
-    layout: 'Club',
-    // Measured, not asserted: 11 corners in 4.77 km against 6 in 10.04 km is
-    // 2.31 per km against 0.60 — near enough four times the rate, and the stat
-    // strip beneath prints the two counts the claim is made of. The line used
-    // to read "twice the corner rate", which was the ratio of the two ELEMENT
-    // counts (12/4.77 vs 12/10.04) and described nothing on the road.
+    id: 'pune-expressway-ghat',
+    name: 'Pune Expressway Ghat',
+    venue: 'Pune Expressway',
+    layout: 'Ghat Section',
     blurb: 'Half the length, four times the corner rate.',
     lengthKm: 4.77,
     corners: countCorners(CIRCUIT_CLUB),
     laps: 5,
     difficulty: 3,
-    conditions: LEGACY_CONDITIONS,
+    // Sunny day, mid-morning, clear sky over the ghat.
+    conditions: { timeOfDay: 10.5, cloudCover: 0.05, rain: 0, floodlit: false },
     venueProfile: VENUE_ROAD,
   },
   {
-    id: 'thornbury-night',
-    name: 'Thornbury Night Circuit',
-    venue: 'Thornbury',
-    layout: 'Night Circuit',
-    // The claim is the braking, because that is what separates an F1 circuit
-    // from a road course and it is the one thing a still screenshot cannot
-    // show. Fourteen braking events per lap against the Grand Prix's six in
-    // twice the distance — see the block on CIRCUIT_HALCYON.
-    blurb: 'Raced under lights. Fifteen corners in five kilometres.',
+    id: 'dwarka-expressway-night',
+    name: 'Dwarka Expressway Night',
+    venue: 'Dwarka Expressway',
+    layout: 'Night Run',
+    blurb: 'Fifteen corners in five kilometres, under floodlights.',
     lengthKm: 5.07,
     corners: countCorners(CIRCUIT_THORNBURY),
     laps: 5,
     difficulty: 3,
-    // 21.6 h. Environment's solar model (latitude 36.5, day 84) puts sunset at
-    // 18.17 h, so this is 3.4 h after it — the sun is ~40° below the horizon
-    // and contributes nothing at all. The moon at `moonAge` 12.5 is near full
-    // and ~30° up, which is the key light on the hills; the floodlights are the
-    // key light on the road. Thin cloud (0.15) so the moon is not veiled and
-    // the mast glow has something to sit against.
+    // Night, thin cloud, floodlit. The lights are the one thing this road
+    // cannot show by day, so the night run is kept as the night option.
     conditions: { timeOfDay: 21.6, cloudCover: 0.15, rain: 0, floodlit: true },
-    venueProfile: VENUE_CIRCUIT,
+    venueProfile: VENUE_ROAD,
   },
   {
-    id: 'marchbank-autodrome',
-    name: 'Marchbank Autodrome',
-    venue: 'Marchbank',
-    layout: 'Autodrome',
-    blurb: 'Flat-out esses and a hairpin at 275 km/h.',
+    id: 'atal-setu-interchange',
+    name: 'Atal Setu Interchange',
+    venue: 'Atal Setu',
+    layout: 'Interchange',
+    blurb: 'Flat-out esses and a hairpin over the bay.',
     lengthKm: 6.60,
     corners: countCorners(CIRCUIT_MARCHBANK),
     laps: 4,
     difficulty: 2,
-    // 11.4 h — a high, hard sun, which is the one light this game ships that
-    // NEITHER older circuit uses (both sit at 16.5 h) and which is what a
-    // Grand Prix afternoon actually looks like. Broken cloud at 0.5 so the
-    // shadows have edges and the sky is not an empty gradient.
-    conditions: { timeOfDay: 11.4, cloudCover: 0.5, rain: 0, floodlit: false },
-    venueProfile: VENUE_CIRCUIT,
-  },
-  {
-    id: 'monte-carlo',
-    name: 'Monte Carlo Grand Prix',
-    venue: 'Monte Carlo',
-    // NOT 'Grand Prix': the menu card prints the LAYOUT string, and Ashcombe's
-    // GP card already says GRAND PRIX — two cards with identical titles read
-    // as a duplicate, which a review pass duly flagged. The HUD panel header
-    // and minimap label read this too.
-    layout: 'Street Circuit',
-    // The claim is the corner rate and the walls, because those are what a
-    // street circuit is: 17 corners at 4.1/km against the Club's 2.31, and
-    // armco where every other layout has run-off.
-    blurb: 'Armco, harbour and seventeen corners. No room for error.',
-    // MEASURED against the built 3-D spline: RoadNetwork.length = 4169.6 m.
-    // probe71 gates this figure to 1 %.
-    lengthKm: 4.17,
-    corners: countCorners(CIRCUIT_MONTE_CARLO),
-    laps: 4,
-    difficulty: 3,
-    // 17.6 h — golden hour, 0.57 h before the model's 18.17 h sunset: a low
-    // warm key raking the facades, and the same hour capture.mjs forces for
-    // its hero shot, so the shipped light IS the reviewed light. Thin cloud
-    // so the sun stays a disc; haze and sea-bounce carried by the two venue
-    // scalars rather than by cloud. The azimuth offset swings the setting sun
-    // over the water — Environment's fixed solar model puts 17.6 h due west,
-    // and the sea lies on the plan's east side.
-    conditions: {
-      // hazeBoost was authored 0.35 and the first review pass scored the hero
-      // frame "milky and colorless" for it — marine haze should sit in the
-      // distance, not on the lens. 0.15 keeps the sea-horizon depth cue.
-      timeOfDay: 17.6, cloudCover: 0.15, rain: 0, floodlit: false,
-      sunAzimuthOffset: -135, hazeBoost: 0.15, seaMix: 0.5, floodAlwaysOn: true,
-    },
-    venueProfile: VENUE_STREET,
+    // Evening: low golden sun over the bridge, clear sky.
+    conditions: { timeOfDay: 17.8, cloudCover: 0.1, rain: 0, floodlit: false },
+    venueProfile: VENUE_ROAD,
   },
 ];
 
 const LAYOUTS: Record<string, Element[]> = {
-  'ashcombe-gp': CIRCUIT_GP,
-  'ashcombe-club': CIRCUIT_CLUB,
-  'thornbury-night': CIRCUIT_THORNBURY,
-  'marchbank-autodrome': CIRCUIT_MARCHBANK,
-  'monte-carlo': CIRCUIT_MONTE_CARLO,
+  'sion-panvel-highway': CIRCUIT_GP,
+  'pune-expressway-ghat': CIRCUIT_CLUB,
+  'dwarka-expressway-night': CIRCUIT_THORNBURY,
+  'atal-setu-interchange': CIRCUIT_MARCHBANK,
 };
 
 // There is deliberately no `export const CIRCUIT = CIRCUIT_GP` alias here. It
