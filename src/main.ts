@@ -10,6 +10,8 @@ import { Environment } from './render/Environment';
 import { PostFX } from './render/PostFX';
 import { Terrain } from './world/Terrain';
 import { RoadNetwork } from './world/RoadNetwork';
+import { SprintRoadNetwork } from './world/SprintRoadNetwork';
+import { sprintFromQuery } from './world/sprintSelection';
 import { Scatter } from './world/Scatter';
 import { Props } from './world/Props';
 import { VehiclePhysics } from './vehicle/VehiclePhysics';
@@ -65,7 +67,10 @@ async function main() {
   // storage. Writing it here made "the player has chosen" and "the game has
   // booted once" indistinguishable — a bare-URL boot with empty storage left
   // `horizondrive.circuit` set.
-  await showMainScreen({ onExit: revealBoot });
+  // A `?sprint=<road id>` link picks a sprint road directly, so the lap-circuit
+  // menu is skipped for it. The Sprint menu itself is a later step.
+  const sprintRoad = sprintFromQuery(window.location.search);
+  if (!sprintRoad) await showMainScreen({ onExit: revealBoot });
   revealBoot();
 
   const host = document.getElementById('app')!;
@@ -107,7 +112,10 @@ async function main() {
   scene.add(terrain.object);
 
   await status('laying tarmac', 0.42);
-  const road = new RoadNetwork(ctx);
+  // Sprint: a point-to-point road built from its layout. Lap: the loop, as before.
+  const road = sprintRoad
+    ? new SprintRoadNetwork(ctx, sprintRoad.elements, (x, z) => terrain.sampleHeight(x, z))
+    : new RoadNetwork(ctx);
   ctx.road = road;
   scene.add(road.object);
 
@@ -131,7 +139,11 @@ async function main() {
   ctx.camera = cameraRig.camera;
 
   await status('rivals', 0.78);
-  const traffic = new Traffic(ctx);
+  // Sprint has no rival cars: an empty stand-in with the same shape keeps the rest of
+  // the game (HUD, camera, race) working without a loop of rivals on the road.
+  const traffic = sprintRoad
+    ? ({ object: new THREE.Group(), racers: [], bodies: [], update: () => {} } as unknown as Traffic)
+    : new Traffic(ctx);
   ctx.traffic = traffic;
   scene.add(traffic.object);
   const race = new Race(ctx);
