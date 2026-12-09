@@ -56,6 +56,7 @@ import type {
 } from '../core/types';
 import { SurfaceType, clamp, damp, TAU } from '../core/types';
 import { C, FONT_NUM, GAUGE, HUD_SS, MAP_SIZE, injectHudStyles, rootUnit } from './hudStyles';
+import { getActiveSprint } from '../world/sprintSelection';
 import { getCircuitInfo } from '../world/circuits';
 
 // ─────────────────────────────────────────────────────────── tuning
@@ -755,7 +756,8 @@ export class HUD implements IHUD {
     // long string would widen the whole minimap panel and move the HUD. The
     // venue is constant across layouts and is stated on the circuit screen,
     // exactly as the menu cards do it.
-    mk('div', 'hd-lab', mh, getCircuitInfo().layout);
+    const sprintRoad = getActiveSprint();
+    mk('div', 'hd-lab', mh, sprintRoad ? sprintRoad.name : getCircuitInfo().layout);
     const mc = mk('div', 'hd-map-c', map);
     this.mapStatic = mk('canvas', '', mc);
     this.mapLive = mk('canvas', '', mc);

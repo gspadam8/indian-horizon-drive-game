@@ -29,6 +29,7 @@ export class SprintRoadNetwork implements IRoadNetwork {
   readonly checkpoints: number[] = [];
 
   private readonly path: OpenRoadPath;
+  private readonly startLine: THREE.Mesh;
   private readonly mats: RoadMaterials;
   private readonly geometry: THREE.BufferGeometry;
   private readonly scratch: PathSample = {
@@ -56,6 +57,24 @@ export class SprintRoadNetwork implements IRoadNetwork {
     const group = new THREE.Group();
     group.name = 'sprint-road-network';
     group.add(mesh);
+
+    // Start line: a bright band across the road at distance 0, so the grid is easy to see.
+    this.path.sample(0, this.scratch);
+    const bandGeo = new THREE.BoxGeometry(this.scratch.halfWidth * 2, 0.25, 1.2);
+    const bandMat = new THREE.MeshBasicMaterial({ color: 0x33ff66 });
+    const band = new THREE.Mesh(bandGeo, bandMat);
+    band.name = 'sprint-start-line';
+    band.position.set(this.scratch.px, this.scratch.py + 0.15, this.scratch.pz);
+    // Face the band across the road: its long axis runs along the right vector.
+    band.quaternion.setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(
+        new THREE.Vector3(this.scratch.rx, 0, this.scratch.rz),
+        new THREE.Vector3(0, 1, 0),
+        new THREE.Vector3(this.scratch.tx, 0, this.scratch.tz),
+      ),
+    );
+    group.add(band);
+    this.startLine = band;
     this.object = group;
   }
 
@@ -89,6 +108,8 @@ export class SprintRoadNetwork implements IRoadNetwork {
   }
 
   dispose(): void {
+    this.startLine.geometry.dispose();
+    (this.startLine.material as THREE.Material).dispose();
     this.geometry.dispose();
     this.mats.road.dispose();
     this.mats.kerb.dispose();

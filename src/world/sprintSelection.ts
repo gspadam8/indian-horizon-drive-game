@@ -30,3 +30,16 @@ export function sprintFromQuery(search: string): SprintRoad | null {
 export function sprintRoadIds(): string[] {
   return SPRINT_ROADS.map((r) => r.id);
 }
+
+/** The sprint road in use this run, or null when the game is on a lap circuit. */
+let activeSprint: SprintRoad | null = null;
+
+/** Record the sprint road chosen at start-up (null for a lap circuit). */
+export function setActiveSprint(road: SprintRoad | null): void {
+  activeSprint = road;
+}
+
+/** The sprint road in use, or null. The HUD reads this before the lap catalogue. */
+export function getActiveSprint(): SprintRoad | null {
+  return activeSprint;
+}

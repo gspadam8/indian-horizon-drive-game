@@ -11,7 +11,7 @@ import { PostFX } from './render/PostFX';
 import { Terrain } from './world/Terrain';
 import { RoadNetwork } from './world/RoadNetwork';
 import { SprintRoadNetwork } from './world/SprintRoadNetwork';
-import { sprintFromQuery } from './world/sprintSelection';
+import { sprintFromQuery, setActiveSprint } from './world/sprintSelection';
 import { Scatter } from './world/Scatter';
 import { Props } from './world/Props';
 import { VehiclePhysics } from './vehicle/VehiclePhysics';
@@ -70,6 +70,7 @@ async function main() {
   // A `?sprint=<road id>` link picks a sprint road directly, so the lap-circuit
   // menu is skipped for it. The Sprint menu itself is a later step.
   const sprintRoad = sprintFromQuery(window.location.search);
+  setActiveSprint(sprintRoad);
   if (!sprintRoad) await showMainScreen({ onExit: revealBoot });
   revealBoot();
 
